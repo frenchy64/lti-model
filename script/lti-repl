@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Interactive REPL for the external language, under babashka (no JVM).
+# Usage: script/lti-repl
+# Type :help inside the REPL for the language summary and key shortcuts.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+exec bb --classpath src script/lti_repl.clj "$@"
