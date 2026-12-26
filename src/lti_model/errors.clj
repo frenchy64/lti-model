@@ -321,13 +321,16 @@
   [top sym loc expected]
   (if-let [o (origin-chain top sym loc)]
     (let [a (:arg o)] (when (and (not (symbol? a)) (literal-type a)) {:arg a}))
-    (first (for [{:keys [form]} (scoped-forms top)
+    (first (for [{:keys [form env]} (scoped-forms top)
                  :when (seq? form)
                  :let [args (rest form)
-                       lams (filter #(and (seq? %) (= 'fn (first %)) (vector? (second %))
-                                          (some #{sym} (second %))
-                                          (some (fn [b] (contains-form? b loc)) (drop 2 %)))
-                                    args)]
+                       ; a lambda argument, or a name the scope binds to a lambda (let [f (fn ...)])
+                       lams (for [a args
+                                  :let [l (if (and (symbol? a) (seq? (get env a))) (get env a) a)]
+                                  :when (and (seq? l) (= 'fn (first l)) (vector? (second l))
+                                             (some #{sym} (second l))
+                                             (some (fn [b] (contains-form? b loc)) (drop 2 l)))]
+                              l)]
                  :when (seq lams)
                  v (filter vector? args)
                  item v

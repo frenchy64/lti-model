@@ -677,3 +677,19 @@
                (some (fn [s] (subtype-Fn? s %))
                      (:methods s)))
             ms)))
+
+(defn with-source
+  "The type t, remembering the source form e it was checked from. The source is
+   metadata, so it does not change the type's equality."
+  [t e]
+  (vary-meta t assoc ::source e))
+
+(defn sources-of
+  "The source forms that the members of the type t were checked from, in order. A
+   union's members and a sequence's element type carry their own sources."
+  [t]
+  (cond
+    (contains? (meta t) ::source) [(::source (meta t))]
+    (= :Union (:op t)) (vec (mapcat sources-of (:types t)))
+    (= :Seq (:op t)) (sources-of (:type t))
+    :else []))

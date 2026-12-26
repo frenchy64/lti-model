@@ -221,6 +221,15 @@
     (testing "the operand is not shown as the parameter f"
       (is (not (str/includes? r "(app inc f) passes"))))))
 
+(deftest report-let-bound-lambda-passed-to-map-test
+  ; (let [f (fn [x] (map inc [x]))] (map f [1 "a"])): f receives "a" from the vector
+  (let [top '(let [f (fn [x] (map inc [x]))] (map f [1 "a"]))
+        r (error-report '? top)]
+    (testing "\"a\" is labelled as the source, and the sentence connects it to inc"
+      (is (str/includes? r "[2] \"a\" reaches [1] inc, which expects Int, but \"a\" has type Str.")))
+    (testing "the highlighted value is the element, not the vector"
+      (is (= (+ 2 (str/index-of (pr-str top) "\"a\"")) (str/index-of (first (filter #(str/ends-with? % "[2]") (str/split-lines r))) "^"))))))
+
 (deftest report-details-test
   (testing "application failure lists function and arguments"
     (let [r (error-report '? '(inc "a"))]

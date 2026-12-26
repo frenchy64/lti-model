@@ -1731,8 +1731,9 @@
                                       ::u/function (unparse-type cop opts)
                                       ::u/arguments (mapv (fn [f t] [f (unparse-type t opts)])
                                                           (rest e) cargs)
+                                      ::u/provenance (mapv (comp vec u/sources-of) cargs)
                                       ::u/expected (unparse-type P opts)}))))))
-    ((some-fn integer? string?) e) (let [t (u/type-for-value e)
+    ((some-fn integer? string?) e) (let [t (u/with-source (u/type-for-value e) e)
                                          m (smallest-matching-super t P opts)]
                                      (u/->Result e
                                                  (check-match t P m e opts)))
