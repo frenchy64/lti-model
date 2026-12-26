@@ -50,23 +50,18 @@
 ;     | (Seq t)            ;sequences
 
 
-; Opts
-; Every function that depends on checker state or configuration takes an `opts`
-; map as its LAST argument instead of reading dynamic vars. Keys are namespaced
-; to the namespace that owns them, so code reads like (::closure-cache opts).
-;
-; Configuration (read-only during a check):
+; Configuration:
 ;   ::reduction-limit              Int or nil. max symbolic reductions per closure
 ;   ::global-reduction-limit       Int or nil. max symbolic reductions overall
 ;   ::disable-elaboration          when true, skip elaboration of the result
-; Per-check state (set up by check-form):
+; Per-check state:
 ;   ::closure-cache                Atom (Map Symbol Entry). shared, thread-safe
 ;   ::global-reduction-counter     Atom Int
-; Call-stack state (threaded by value, never mutated in place):
+; Call-stack state:
 ;   ::currently-elaborating-closures  Map Symbol {:rec-sym :flag}
 ;   ::currently-suggesting-closures   Set Symbol
 ;   ::u/enclosing-fn-stack            Vec T. see util.clj
-; Unparse flags (threaded by value):
+; Unparse flags:
 ;   ::unparse-closure-by-id, ::unparse-disallow-wildcard, ::unparse-disallow-closure
 ;   ::simplify-TypeCase            when true, simplify TypeCase types during elaboration
 ;   ::u/verbose-types              see util.clj
