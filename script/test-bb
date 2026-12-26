@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run the test suite under babashka, without starting a JVM.
+# Usage: script/test-bb [test-ns ...]   (defaults to all test namespaces)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [ "$#" -eq 0 ]; then
+  set -- lti-model.core-test lti-model.internal-test
+fi
+
+# Build a quoted vector of the namespace symbols, e.g. '[a.b-test c.d-test]
+syms=$(printf '%s ' "$@")
+
+exec bb --classpath src:test -e "
+(require 'clojure.test)
+(def nses '[${syms% }])
+(apply require nses)
+(let [{:keys [fail error]} (apply clojure.test/run-tests nses)]
+  (System/exit (if (zero? (+ fail error)) 0 1)))
+"
