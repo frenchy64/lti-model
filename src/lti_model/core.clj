@@ -1565,7 +1565,7 @@
 
 #_
 (t/ann check [P Env E :-> T])
-(defn check [P env e opts]
+(defn- check* [P env e opts]
   {:pre [(u/Type? P)
          (map? env)]
    :post [(u/Result? %)]}
@@ -1726,12 +1726,28 @@
                                           "\nArguments:\n" (apply str (map #(println-str (str "\t" %)) (map #(unparse-type % opts) cargs)))
                                           "Expected:\n\t" (unparse-type P opts)
                                           "\n\nin:\n\t" e)
-                                     {type-error-kw true}))))))
+                                     {type-error-kw true
+                                      ::u/function (unparse-type cop opts)
+                                      ::u/arguments (mapv (fn [f t] [f (unparse-type t opts)])
+                                                          (rest e) cargs)
+                                      ::u/expected (unparse-type P opts)}))))))
     ((some-fn integer? string?) e) (let [t (u/type-for-value e)
                                          m (smallest-matching-super t P opts)]
                                      (u/->Result e
                                                  (check-match t P m e opts)))
     :else (assert nil (str "Bad expression in check: " (pr-str e)))))
+
+; Type errors raised anywhere below are tagged with the innermost form being
+; checked, so the error report can point at it.
+(defn check [P env e opts]
+  (try
+    (check* P env e opts)
+    (catch clojure.lang.ExceptionInfo ex
+      (if (and (u/type-error? ex) (not (contains? (ex-data ex) ::u/loc)))
+        (throw (ex-info (ex-message ex)
+                        (assoc (ex-data ex) ::u/loc e)
+                        ex))
+        (throw ex)))))
 
 ;assumes form is well-typed
 (defn eval-form [form]

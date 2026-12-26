@@ -18,6 +18,7 @@
             [clojure.java.shell :refer [sh]]
             [clojure.pprint :refer [pprint]]
             [lti-model.core :as lti]
+            [lti-model.errors :as errors]
             [lti-model.util :as u])
   (:import [java.util.concurrent LinkedBlockingQueue TimeUnit]
            [java.io PushbackReader StringReader StringWriter]))
@@ -286,7 +287,9 @@
                               (catch InterruptedException _
                                 {:interrupted true})
                               (catch Throwable e
-                                {:error (or (ex-message e) (str e))})))))]
+                                {:error (if (u/type-error? e)
+                                          (errors/format-type-error form e)
+                                          (or (ex-message e) (str e)))})))))]
     (.setDaemon worker true)
     (.start worker)
     (loop []

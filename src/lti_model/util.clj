@@ -3,6 +3,15 @@
 
 (def type-error-kw ::type-error)
 
+; Keys in the ex-data of a type error, used by lti-model.errors to explain it.
+; ::loc is the innermost form being checked when the error was raised.
+; ::actual and ::expected are unparsed types, ::function and ::arguments
+; (a vector of [form type]) are for failed applications.
+
+(defn type-error? [e]
+  (boolean (and (instance? clojure.lang.ExceptionInfo e)
+                (type-error-kw (ex-data e)))))
+
 (defn check-interrupt!
   "Throws InterruptedException if the current thread has been interrupted,
    so long-running type checks can be cancelled (e.g. from the REPL with
@@ -607,7 +616,9 @@
   (throw (ex-info
            (str msg "\nActual:\n\t" (print-str (unparse-type t)) "\nExpected:\n\t" (print-str (unparse-type P))
                 "\nin:\n\t" e)
-           {type-error-kw true})))
+           {type-error-kw true
+            ::actual (unparse-type t)
+            ::expected (unparse-type P)})))
 
 (defn indent-str-by [ind s]
   (apply str
