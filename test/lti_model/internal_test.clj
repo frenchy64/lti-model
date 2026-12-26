@@ -17,7 +17,7 @@
 
 (defmacro sub? [s t]
   `(subtype? (parse-type '~s)
-             (parse-type '~t)))
+             (parse-type '~t) {}))
 
 (defmacro evl [e]
   `(eval-form '~e))

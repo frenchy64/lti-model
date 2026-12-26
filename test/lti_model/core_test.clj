@@ -11,6 +11,17 @@
 (defmacro tc [P e]
   `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e))))
 
+; like tc/tc-err, but with an opts map overriding lti-model.core/default-opts
+(defmacro tc-with [opts P e]
+  `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e ~opts))))
+
+(defmacro tc-err-with [opts P e]
+  `(u/handle-type-error (fn [^Exception e#]
+                          (println (.getMessage e#))
+                          true)
+     (do (tc-with ~opts ~P ~e)
+         false)))
+
 (defmacro tc-exp [P e]
   `(u/ret-e (check-form (prs ~P) {} '~e)))
 
@@ -46,7 +57,7 @@
 
 (defmacro sub? [s t]
   `(subtype? (parse-type '~s)
-             (parse-type '~t)))
+             (parse-type (quote ~t)) default-opts))
 
 (defn pprint' [e]
   (binding [*print-length* nil
@@ -548,9 +559,9 @@
   ;checks (x4 with 9 fst's)
   (is
     ;FIXME slow but unsure if it will ever return!
-    (binding [*disable-elaboration* true]
+    (identity
       (= 'Int
-         (tc ?
+         (tc-with {::lti/disable-elaboration true} ?
              (let [pair (fn [x y]
                           (fn [z]
                             (z x y)))
@@ -577,8 +588,8 @@
   (is
     (=    '[[Int Int :-> Int] :-> Int]
       ;FIXME slow but unsure if it will ever return!
-      (binding [*disable-elaboration* true]
-       (tc [[Int Int :-> Int] :-> Int]
+      (identity
+       (tc-with {::lti/disable-elaboration true} [[Int Int :-> Int] :-> Int]
            (let [pair (fn [x y]
                         (fn [z]
                           (z x y)))
@@ -724,9 +735,9 @@
                (x10 1))))))))))))))
   ;hit global checking limit
   (is
-    (binding [*reduction-limit* nil
-              *global-reduction-limit* 1000]
-     (tc-err ?
+    (identity
+
+     (tc-err-with {::lti/reduction-limit nil ::lti/global-reduction-limit 1000} ?
          (let [pair (fn [x y]
                       (fn [z]
                         (z x y)))
@@ -1056,46 +1067,46 @@
 
 (deftest closure-suggestions
   ; suggests Int -> Int
-  (is (binding [*reduction-limit* 5]
-        (tc-err ?
+  (is (identity
+        (tc-err-with {::lti/reduction-limit 5} ?
                 (let [f (fn [x] x)]
                   (f (f (f (f (f (f 1))))))))))
   ; following the suggestion fixes the problem
-  (is (binding [*reduction-limit* 5]
-        (tc ?
+  (is (identity
+        (tc-with {::lti/reduction-limit 5} ?
             (let [f (ann (fn [x] x) [Int :-> Int])]
               (f (f (f (f (f (f 1))))))))))
   ; suggestion with 1 level of nested Closures
-  (is (binding [*global-reduction-limit* 10]
-        (tc-err ?
+  (is (identity
+        (tc-err-with {::lti/global-reduction-limit 10} ?
                 (let [g (fn [x] x)]
                 (let [f (fn [g x] (g x))]
                   (f g (f g (f g (f g (f g (f g 1)))))))))))
   ; following the suggestion fixes the problem
-  (is (binding [*global-reduction-limit* 10]
-        (tc ?
+  (is (identity
+        (tc-with {::lti/global-reduction-limit 10} ?
             (let [g (fn [x] x)]
               (let [f (ann (fn [g x] (g x))
                            [[Int :-> Int] Int :-> Int])]
                 (f g (f g (f g (f g (f g (f g 1)))))))))))
   ; suggestion with 2 levels of nested Closures
-  (is (binding [*reduction-limit* 5]
-        (tc-err ?
+  (is (identity
+        (tc-err-with {::lti/reduction-limit 5} ?
                 (let [h (fn [x] x)]
                 (let [g (fn [h x] (h x))]
                 (let [f (fn [g x] (g h x))]
                   (f g (f g (f g (f g (f g (f g 1))))))))))))
   ; suggestion with 3 levels of nested Closures
-  (is (binding [*reduction-limit* 5]
-        (tc-err ?
+  (is (identity
+        (tc-err-with {::lti/reduction-limit 5} ?
                 (let [i (fn [x] x)]
                 (let [h (fn [i x] (i x))]
                 (let [g (fn [h x] (h i x))]
                 (let [f (fn [g x] (g h x))]
                   (f g (f g (f g (f g (f g (f g 1)))))))))))))
   ; suggestion with unexercised Closures
-  (is (binding [*global-reduction-limit* 2]
-        (tc-err ?
+  (is (identity
+        (tc-err-with {::lti/global-reduction-limit 2} ?
                 (let [j (fn [x] x)
                       i (fn [j x] x)]
                   (i j (i j 1))))))
@@ -1507,8 +1518,8 @@
               (Closure {x Pc2} Pz) Pc3
               (Closure {x Pc3} Pz) Pc4
               } f f))
-         (binding [*disable-elaboration* true] ;FIXME slow! unsure if elaborates
-           (tc ?
+         (identity ;FIXME slow! unsure if elaborates
+           (tc-with {::lti/disable-elaboration true} ?
                (let [P (fn [x]
                          (fn [z]
                            (z x x)))]
@@ -1526,8 +1537,8 @@
               (Closure {x (Closure {x Pc1} Pz)} Pz) Pz2
               (Closure {x (Closure {x (Closure {x (Closure {x Pz2} Pz)} Pz)} Pz)} Pz) Pz3
               } f f))
-         (binding [*disable-elaboration* true] ;FIXME slow! unsure if elaborates
-           (tc ?
+         (identity ;FIXME slow! unsure if elaborates
+           (tc-with {::lti/disable-elaboration true} ?
                (let [P (fn [x]
                          (fn [z]
                            (z x x)))]

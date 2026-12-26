@@ -11,7 +11,7 @@
             [clojure.pprint :refer [pprint]]))
 
 ; Expressions
-; e ::=               
+; e ::=
 ;       c             ; constant functions
 ;     | n             ; integers
 ;     | sym           ; locals
@@ -21,7 +21,7 @@
 ;     | [e *]         ; sequences
 
 ; Types
-; t ::=     
+; t ::=
 ;       (IFn [t * :-> t]+) ;ordered intersection function types
 ;     | [t * :-> t]        ;function type
 ;     | a                  ;type variables
@@ -49,6 +49,54 @@
 ;     | (I P *)            ;intersections
 ;     | (Seq t)            ;sequences
 
+
+; Opts
+; Every function that depends on checker state or configuration takes an `opts`
+; map as its LAST argument instead of reading dynamic vars. Keys are namespaced
+; to the namespace that owns them, so code reads like (::closure-cache opts).
+;
+; Configuration (read-only during a check):
+;   ::reduction-limit              Int or nil. max symbolic reductions per closure
+;   ::global-reduction-limit       Int or nil. max symbolic reductions overall
+;   ::disable-elaboration          when true, skip elaboration of the result
+; Per-check state (set up by check-form):
+;   ::closure-cache                Atom (Map Symbol Entry). shared, thread-safe
+;   ::global-reduction-counter     Atom Int
+; Call-stack state (threaded by value, never mutated in place):
+;   ::currently-elaborating-closures  Map Symbol {:rec-sym :flag}
+;   ::currently-suggesting-closures   Set Symbol
+;   ::u/enclosing-fn-stack            Vec T. see util.clj
+; Unparse flags (threaded by value):
+;   ::unparse-closure-by-id, ::unparse-disallow-wildcard, ::unparse-disallow-closure
+;   ::simplify-TypeCase            when true, simplify TypeCase types during elaboration
+;   ::u/verbose-types              see util.clj
+
+; Type Abbreviations
+;  Any = (I)
+;  Nothing = (U)
+
+; Prototypes
+; P ::=
+;       ?                  ;wildcard
+;     | (IFn [P * :-> P]+) ;ordered intersection function types
+;     | [P * :-> P]        ;function type
+;     | a                  ;type variables
+;     | Int                ;integers
+;     | (U P *)            ;unions
+;     | (I P *)            ;intersections
+;     | (Seq t)            ;sequences
+
+(def default-opts
+  (merge u/default-opts
+         {::reduction-limit 100
+          ::global-reduction-limit 1000
+          ::disable-elaboration nil
+          ::currently-elaborating-closures {}
+          ::currently-suggesting-closures #{}
+          ::simplify-TypeCase nil
+          ::unparse-closure-by-id nil
+          ::unparse-disallow-wildcard nil
+          ::unparse-disallow-closure nil}))
 
 #_
 (t/defalias Scope
@@ -178,76 +226,78 @@
 ;                                     :expecteds (Map CExpected Int)
 ;                                     :forms (Vec Any)
 ;                                     :actual-rngs (Map CExpected (Set T))})))
-(def ^:dynamic *closure-cache* nil)
 
-; Any -> T
-(defn parse-type [t]
-  {:post [(u/Type? %)]}
-  (let [special-case (and ((every-pred seq? seq) t)
-                          ('#{::ClosureByID} (first t)))]
-    (cond
-      special-case (case special-case
-                     ::ClosureByID (let [[_ id & more] t
-                                         _ (assert (symbol? id))
-                                         _ (assert (not more))
-                                         cache @*closure-cache*
-                                         clo (get-in cache [id :the-closure])]
-                                     (assert (Closure? clo))
-                                     clo))
-      ('#{?} t) -wild
-      :else (u/parse-type-by t {:Poly* Poly*
-                                :Mu* Mu*
-                                :parse-type parse-type}))))
+; Any Opts -> T
+(defn parse-type
+  ([t] (parse-type t default-opts))
+  ([t opts]
+   {:post [(u/Type? %)]}
+   (let [special-case (and ((every-pred seq? seq) t)
+                           ('#{::ClosureByID} (first t)))]
+     (cond
+       special-case (case special-case
+                      ::ClosureByID (let [[_ id & more] t
+                                          _ (assert (symbol? id))
+                                          _ (assert (not more))
+                                          cache @(::closure-cache opts)
+                                          clo (get-in cache [id :the-closure])]
+                                      (assert (Closure? clo))
+                                      clo))
+       ('#{?} t) -wild
+       :else (u/parse-type-by t {:Poly* Poly*
+                                 :Mu* Mu*
+                                 :parse-type parse-type}
+                              opts)))))
 
 (declare unparse-type)
 
-(defn unparse-env [env]
+; Env Opts -> Map
+(defn unparse-env [env opts]
   (into {}
         (map (fn [[k v]]
-               [k (unparse-type v)]))
+               [k (unparse-type v opts)]))
         env))
 
-(defn unparse-type-verbose [t]
-  (binding [u/*verbose-types* true]
-    (unparse-type t)))
+; T Opts -> Any
+(defn unparse-type-verbose [t opts]
+  (unparse-type t (assoc opts ::u/verbose-types true)))
 
-(def ^:dynamic *unparse-closure-by-id* nil)
-(def ^:dynamic *unparse-disallow-wildcard* nil)
-(def ^:dynamic *unparse-disallow-closure* nil)
-
-; T -> Any
-(defn unparse-type [t]
-  {:pre [(u/Type? t)]}
-  (case (:op t)
-    :Wild (do (assert (not *unparse-disallow-wildcard*))
-              '?)
-    :Closure (do
-               (assert (not *unparse-disallow-closure*))
-               (if *unparse-closure-by-id*
-                 (let [{:keys [id enclosing-fn-stack env expr]} t
-                       _ (assert (and id enclosing-fn-stack env expr))]
-                   (list ::ClosureByID (:id t)
-                         ;TODO very expensive operations, not sure why yet. recursive closures?
-                         ;:expr expr
-                         ;:enclosing-fn-stack (mapv unparse-type enclosing-fn-stack)
-                         ;:env (unparse-env env)
-                         ))
-                 (list 'Closure (unparse-env (:env t)) (:expr t))))
-    :TypeCase (list* 'TypeCase (unparse-type (:t t))
-                     (mapcat #(map unparse-type %) (:cases t)))
-    :EnclosingFnType (list 'EnclosingFn (:i t))
-    (u/unparse-type-by t 
-                       {:Poly-frees Poly-frees
-                        :Poly-body Poly-body
-                        :Poly-constraints Poly-constraints
-                        :Poly-bounds Poly-bounds
-                        :Mu-body Mu-body
-                        :unparse-type unparse-type})))
+; T Opts -> Any
+(defn unparse-type
+  ([t] (unparse-type t default-opts))
+  ([t opts]
+   {:pre [(u/Type? t)]}
+   (case (:op t)
+     :Wild (do (assert (not (::unparse-disallow-wildcard opts)))
+               '?)
+     :Closure (do
+                (assert (not (::unparse-disallow-closure opts)))
+                (if (::unparse-closure-by-id opts)
+                  (let [{:keys [id enclosing-fn-stack env expr]} t
+                        _ (assert (and id enclosing-fn-stack env expr))]
+                    (list ::ClosureByID (:id t)
+                          ;TODO very expensive operations, not sure why yet. recursive closures?
+                          ;:expr expr
+                          ;:enclosing-fn-stack (mapv unparse-type enclosing-fn-stack)
+                          ;:env (unparse-env env)
+                          ))
+                  (list 'Closure (unparse-env (:env t) opts) (:expr t))))
+     :TypeCase (list* 'TypeCase (unparse-type (:t t) opts)
+                      (mapcat #(map (fn [x] (unparse-type x opts)) %) (:cases t)))
+     :EnclosingFnType (list 'EnclosingFn (:i t))
+     (u/unparse-type-by t
+                        {:Poly-frees Poly-frees
+                         :Poly-body Poly-body
+                         :Poly-constraints Poly-constraints
+                         :Poly-bounds Poly-bounds
+                         :Mu-body Mu-body
+                         :unparse-type unparse-type}
+                        opts))))
 
 (declare fv-variances)
 
 (defn Poly-bounds-fv-variances [bounds]
-  (apply u/merge-fv-variances 
+  (apply u/merge-fv-variances
          (map (fn [{:keys [lower upper]}]
                 (u/merge-fv-variances (fv-variances lower)
                                       (fv-variances upper)))
@@ -257,7 +307,7 @@
   (set (keys (Poly-bounds-fv-variances bounds))))
 
 (defn Poly-constraints-fv-variances [constraints]
-  (apply u/merge-fv-variances 
+  (apply u/merge-fv-variances
          (map (fn [{:keys [lower upper]}]
                 (u/merge-fv-variances (fv-variances lower)
                                       (fv-variances upper)))
@@ -280,81 +330,56 @@
 
 (declare subtype? check maybe-check-symbolic-closure)
 
-(defn subtype-Fn? [s t]
+(defn subtype-Fn? [s t opts]
   {:pre [(u/Fn? s)
          (u/Fn? t)]
    :post [(boolean? %)]}
-  (u/subtype-Fn?-with s t subtype?))
+  (u/subtype-Fn?-with s t #(subtype? %1 %2 opts)))
 
-(declare substitution-for-variances)
-
-(defn upcast-Poly [t]
-  {:pre [(Poly? t)]}
-  (let [gs (Poly-frees t)
-        gs-names (map :name gs)
-        bounds (Poly-bounds t gs)
-        constraints (Poly-constraints t gs)
-        body (Poly-body t gs)
-        gs-variances (merge
-                       (zipmap gs-names (repeat :constant))
-                       (select-keys
-                         (u/merge-fv-variances
-                           (Poly-bounds-fv-variances bounds)
-                           (Poly-constraints-fv-variances constraints)
-                           (fv-variances body))
-                         gs-names))
-        sbt (substitution-for-variances gs-variances bounds)]
-    (assert nil "TODO")
-    ))
-
-
-(defn subtype-Seq? [s t]
+(defn subtype-Seq? [s t opts]
   {:pre [(u/Seq? s)
          (u/Seq? t)]
    :post [(boolean? %)]}
-  (u/subtype-Seq?-with s t subtype?))
+  (u/subtype-Seq?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-Base-left? [s t]
+(defn subtype-Base-left? [s t opts]
   {:pre [(u/Base? s)]
    :post [(boolean? %)]}
-  (u/subtype-Base-left?-with s t subtype?))
+  (u/subtype-Base-left?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-Union-Intersection? [s t]
+(defn subtype-Union-Intersection? [s t opts]
   {:pre [((some-fn u/Intersection? u/Union?) s t)]
    :post [(boolean? %)]}
-  (u/subtype-Union-Intersection?-with s t subtype?))
+  (u/subtype-Union-Intersection?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-IFn? [s t]
+(defn subtype-IFn? [s t opts]
   {:pre [((every-pred IFn?) s t)]
    :post [(boolean? %)]}
-  (u/subtype-IFn?-with s t subtype-Fn?))
+  (u/subtype-IFn?-with s t #(subtype-Fn? %1 %2 opts)))
 
-(defn subtype? [s t]
+(defn subtype? [s t opts]
   {:pre [(:op s)
          (:op t)
          (not= -wild s)
          (not= -wild t)]
    :post [(boolean? %)]}
-  ;(prn "subtype?")
-  ;(prn "s" (unparse-type s))
-  ;(prn "t" (unparse-type t))
   (cond
     (= s t) true
 
-    ((some-fn u/Intersection? u/Union?) s t) (subtype-Union-Intersection? s t)
+    ((some-fn u/Intersection? u/Union?) s t) (subtype-Union-Intersection? s t opts)
 
-    ((every-pred IFn?) s t) (subtype-IFn? s t)
+    ((every-pred IFn?) s t) (subtype-IFn? s t opts)
 
-    ((every-pred u/Seq?) s t) (subtype-Seq? s t)
+    ((every-pred u/Seq?) s t) (subtype-Seq? s t opts)
 
-    (u/Base? s) (subtype-Base-left? s t)
+    (u/Base? s) (subtype-Base-left? s t opts)
 
     ; This case is pretty weird because it can trigger side effects
-    ; in the *closure-cache* that might end up being irrelevant.
+    ; in the ::closure-cache that might end up being irrelevant.
     ; Perhaps the Closure is called with a wrong number of arguments,
     ; and then we suggest an annotation with the wrong number of args.
     ;FIXME need unit tests that pass even though a Closure failed to check
-    (Closure? s) (boolean (maybe-check-symbolic-closure t s))
+    (Closure? s) (boolean (maybe-check-symbolic-closure t s opts))
     :else false))
 
 (declare match-dir)
@@ -363,16 +388,16 @@
   {:post [(#{:up :down} %)]}
   ({:up :down :down :up} dir))
 
-(defn match-dir-Fn [dir t P]
+(defn match-dir-Fn [dir t P opts]
   {:pre [(Fn? t)
          (Fn? P)]
    :post [((some-fn nil? :op) %)]}
   (when (= (count (:dom t))
            (count (:dom P)))
-    (let [dom (mapv #(match-dir (flip-dir dir) %1 %2)
+    (let [dom (mapv #(match-dir (flip-dir dir) %1 %2 opts)
                     (:dom P)
                     (:dom t))
-          rng (match-dir dir (:rng t) (:rng P))]
+          rng (match-dir dir (:rng t) (:rng P) opts)]
       (when (every? :op dom)
         (when rng
           {:op :Fn
@@ -382,19 +407,16 @@
 (declare promote-demote solve-app
          smallest-matching-super demote)
 
-; T P -> (U nil T)
+; Dir T P Opts -> (U nil T)
 (defn match-dir
   "Returns smallest supertype of t that matches P if direction is :up.
    Returns largest subtype of t that matches P if direction is :down.
   Returns nil if undefined."
-  [dir t P]
+  [dir t P opts]
   {:pre [(#{:up :down} dir)
          (u/Type? t)
          (u/Type? P)]
    :post [((some-fn nil? u/Type?) %)]}
-  ;(prn "match-dir" dir)
-  ;(prn "t" (unparse-type t))
-  ;(prn "P" (unparse-type P))
   (cond
     (or (= t P)
         (= -wild P))
@@ -407,11 +429,11 @@
     (promote-demote (flip-dir dir) #{} P)
 
     (= :Intersection (:op P))
-    (let [matches (mapv #(match-dir dir t %) (:types P))]
+    (let [matches (mapv #(match-dir dir t % opts) (:types P))]
       (when (every? :op matches)
         (make-I (set matches))))
     (= :Union (:op P))
-    (let [matches (mapv #(match-dir dir t %) (:types P))]
+    (let [matches (mapv #(match-dir dir t % opts) (:types P))]
       (when (some :op matches)
         (make-U (set (remove nil? matches)))))
 
@@ -424,7 +446,7 @@
     ; ----------------------------------------------------------------
     ; (I Int (Seq Int) (Seq Any)) ^ (Seq ?) => (I (Seq Int) (Seq Any))
     (= :Intersection (:op t))
-    (let [matches (mapv #(match-dir dir % P) (:types t))]
+    (let [matches (mapv #(match-dir dir % P opts) (:types t))]
       (when (some :op matches)
         (make-I (remove nil? matches))))
 
@@ -433,13 +455,13 @@
     ; ------------------------------------------------------------
     ; (U (Seq Int) (Seq Any)) ^ (Seq ?) => (U (Seq Int) (Seq Any))
     (= :Union (:op t))
-    (let [matches (mapv #(match-dir dir % P) (:types t))]
+    (let [matches (mapv #(match-dir dir % P opts) (:types t))]
       (when (every? :op matches)
         (make-U (set matches))))
 
     (Base? t)
     (when-let [s (u/base-supers t)]
-      (match-dir dir (make-U s) P))
+      (match-dir dir (make-U s) P opts))
 
     (and (IFn? t)
          (IFn? P))
@@ -447,7 +469,7 @@
           _ (assert (vector? P))
           matches (mapv #(some
                            (fn [t]
-                             (match-dir-Fn dir t %))
+                             (match-dir-Fn dir t % opts))
                            (:methods t))
                         mths)]
       (when (every? :op matches)
@@ -458,14 +480,10 @@
     (let [sols (mapv (fn [m]
                        (let [dom (:dom m)
                              rng (:rng m)
-                             ;_ (prn "Poly IFn match")
-                             ;_ (prn "dom" (mapv unparse-type dom))
-                             ;_ (prn "rng" (unparse-type rng))
-                             sol (solve-app rng t dom)]
-                         ;(prn "sol Poly IFn match" (some-> sol unparse-type))
+                             sol (solve-app rng t dom opts)]
                          ; FIXME is "smallest" correct here?
                          (when-let [ret (and sol
-                                             (smallest-matching-super (:rng-t sol) rng))]
+                                             (smallest-matching-super (:rng-t sol) rng opts))]
                            (assoc m
                                   ; erase wildcards
                                   :dom (mapv #(demote #{} %) dom)
@@ -482,38 +500,38 @@
           P-body (Poly-body P P-gs)]
       (when (and (every? #{{:lower -nothing :upper -any}} P-bounds)
                  (empty? P-constraints))
-        (when-let [sol (match-dir dir t P-body)]
+        (when-let [sol (match-dir dir t P-body opts)]
           (Poly* (mapv :name P-gs)
                  sol
                  :original-names (mapv :original-name P-gs)))))
 
     ;FIXME need unit tests that pass even though a Closure failed to check
-    ;FIXME need to update the closure-cache to make this an explicit subtyping check in internal language
+    ;FIXME need to update the ::closure-cache to make this an explicit subtyping check in internal language
     (Closure? t)
-    (some-> (maybe-check-symbolic-closure P t)
+    (some-> (maybe-check-symbolic-closure P t opts)
             u/ret-t)
 
     (and (= :Seq (:op t))
          (= :Seq (:op P)))
-    (update t :type #(match-dir dir % (:type P)))
+    (update t :type #(match-dir dir % (:type P) opts))
 
     :else nil))
 
-; T P -> (U nil T)
-(defn smallest-matching-super [t P] (match-dir :up t P))
-; T P -> (U nil T)
-(defn largest-matching-sub [t P] (match-dir :down t P))
+; T P Opts -> (U nil T)
+(defn smallest-matching-super [t P opts] (match-dir :up t P opts))
+; T P Opts -> (U nil T)
+(defn largest-matching-sub [t P opts] (match-dir :down t P opts))
 
-(defn expected-error [msg t P e]
-  (u/expected-error-with msg t P e unparse-type))
+(defn expected-error [msg t P e opts]
+  (u/expected-error-with msg t P e #(unparse-type % opts)))
 
-(defn check-match [t P m e]
+(defn check-match [t P m e opts]
   {:pre [(u/Type? t)
          (u/Type? P)
          ((some-fn u/Type? nil?) m)]
    :post [(u/Type? %)]}
   (or m
-      (expected-error "Did not match:" t P e)))
+      (expected-error "Did not match:" t P e opts)))
 
 #_
 (defalias ConstraintSet
@@ -533,24 +551,24 @@
                       depends))
               delays)))
 
-(defn unparse-delay [d]
-  {:lower (unparse-type (:lower d))
-   :upper (unparse-type (:upper d))
+(defn unparse-delay [d opts]
+  {:lower (unparse-type (:lower d) opts)
+   :upper (unparse-type (:upper d) opts)
    :depends (:depends d)
    :provides (:provides d)})
 
-(defn unparse-delays [ds]
-  (into #{} (map unparse-delay) ds))
+(defn unparse-delays [ds opts]
+  (into #{} (map #(unparse-delay % opts)) ds))
 
-(defn unparse-free-name [s]
-  (or (when-not u/*verbose-types*
+(defn unparse-free-name [s opts]
+  (or (when-not (::u/verbose-types opts)
         (-> s meta :original-name))
       s))
 
-;ConstraintSet -> Any
-(defn unparse-cset [cs]
+;ConstraintSet Opts -> Any
+(defn unparse-cset [cs opts]
   (when cs
-    (let [onames-seq (map unparse-free-name (:xs cs))
+    (let [onames-seq (map #(unparse-free-name % opts) (:xs cs))
           use-onames? (or (empty? onames-seq)
                           (apply distinct? onames-seq))
           onames (if use-onames?
@@ -561,10 +579,10 @@
                    onames-seq
                    (keys (:cs cs)))
                  (map (fn [v]
-                        {:lower (unparse-type-verbose (:lower v))
-                         :upper (unparse-type-verbose (:upper v))})
+                        {:lower (unparse-type-verbose (:lower v) opts)
+                         :upper (unparse-type-verbose (:upper v) opts)})
                       (vals (:cs cs))))
-     :delay (unparse-delays (:delay cs))})))
+     :delay (unparse-delays (:delay cs) opts)})))
 
 
 ; (Set Sym) -> C
@@ -574,7 +592,7 @@
    :cs {}
    :delay #{}})
 ; (Set Sym) -> C
-(defn impossible-constraint [X]
+(defn impossible-constraint [X opts]
   {:pre [(set? X)]}
   (prn "impossible")
   nil)
@@ -587,13 +605,13 @@
   {:xs (set X)
    :cs {x {:lower s :upper t}}
    :delay #{}})
-; (Set Sym) (Set Sym) T T -> C
-(defn delay-constraint [V X s t]
+; (Set Sym) (Set Sym) T T Opts -> C
+(defn delay-constraint [V X s t opts]
   {:pre [(set? V)
          (set? X)
          (or (empty? (set/intersection (fv s) X))
              (empty? (set/intersection (fv t) X)))]}
-  (prn "delay-constraint" (unparse-type s) (unparse-type t))
+  (prn "delay-constraint" (unparse-type s opts) (unparse-type t opts))
   (let [m (cond
             (IFn? t) (do
                              (assert (= 1 (count (:methods t))))
@@ -625,11 +643,9 @@
      :delay #{{:V V :X X :lower s :upper t
                :depends depends :provides provides}}}))
 
-; (Seqable C) -> C
-(defn intersect-constraints [cs]
-  ;(prn "intersect-constraints")
+; (Seqable C) Opts -> C
+(defn intersect-constraints [cs opts]
   (when (every? map? cs)
-    ;(prn "intersect-constraints delay" (apply set/union (map :delay cs)))
     (let [imp? (atom nil)
           xs (apply set/union (map :xs cs))
           c {:xs xs
@@ -639,10 +655,10 @@
                                 u (make-I [(:upper c1) (:upper c2)])]
                             (assert (empty? (set/intersection xs (set/union (fv l) (fv u))))
                                     (set/intersection xs (set/union (fv l) (fv u))))
-                            (when-not (subtype? l u)
+                            (when-not (subtype? l u opts)
                               (prn "impossible (in intersect-constraints)"
-                                   (unparse-type l)
-                                   (unparse-type u))
+                                   (unparse-type l opts)
+                                   (unparse-type u opts))
                               (reset! imp? true))
                             {:lower l
                              :upper u}))
@@ -719,18 +735,13 @@
 (declare check)
 
 ; FIXME V should carry its bounds for promote/demote
-; (Set Sym) (Set Sym) T T -> C
-(defn gen-constraint [V X s t]
+; (Set Sym) (Set Sym) T T Opts -> C
+(defn gen-constraint [V X s t opts]
   {:pre [(set? V)
          (set? X)
          (:op s)
          (:op t)]
    :post [((some-fn map? nil?) %)]}
-  ;(prn "gen-constraint")
-  ;(prn "s" (unparse-type s))
-  ;(prn "t" (unparse-type t))
-  ;(assert (not= -wild s) s)
-  ;(assert (not= -wild t) t)
   (cond
     (or (= s t)
         ;FIXME not sure if these are good ideas
@@ -753,10 +764,10 @@
       (constraint-entry X S (:name t) -any))
     (or (= :F (:op s))
         (= :F (:op t)))
-    (impossible-constraint X)
+    (impossible-constraint X opts)
     (and (= :Seq (:op s))
          (= :Seq (:op t)))
-    (gen-constraint V X (:type s) (:type t))
+    (gen-constraint V X (:type s) (:type t) opts)
     ; CG-Fun
     (IFn? t)
     (cond
@@ -768,20 +779,20 @@
             tm (first (:methods t))]
         (when (= (count (:dom sm))
                  (count (:dom tm)))
-          (let [cdoms (mapv #(gen-constraint V X %1 %2)
+          (let [cdoms (mapv #(gen-constraint V X %1 %2 opts)
                             (:dom tm)
                             (:dom sm))
-                crng (gen-constraint V X (:rng sm) (:rng tm))]
-            (intersect-constraints (cons crng cdoms)))))
+                crng (gen-constraint V X (:rng sm) (:rng tm) opts)]
+            (intersect-constraints (cons crng cdoms) opts))))
       (and (#{:IFn :Poly :Closure} (:op s))
            (= 1 (count (:methods t))))
-      (delay-constraint V X s t)
+      (delay-constraint V X s t opts)
       :else nil)
-    (Poly? t) 
+    (Poly? t)
     (cond
-      (#{:IFn :Poly :Closure} (:op s)) (delay-constraint V X s t)
+      (#{:IFn :Poly :Closure} (:op s)) (delay-constraint V X s t opts)
       :else nil)
-    :else (impossible-constraint X)))
+    :else (impossible-constraint X opts)))
 
 (defn substitution-for-variances [variances bounds]
   (into {}
@@ -810,10 +821,7 @@
 (defn order-delays [delays]
   {:pre [(every? (comp set? :depends) delays)
          (every? (comp set? :provides) delays)]}
-  ;(prn "order-delays" (unparse-delays delays))
-  ;(prn "graph" (delays->graph delays))
   (when-let [order (topo/kahn-sort (delays->graph delays))]
-    ;(prn "sorted order" order)
     (let [delay-order (mapv
                         (fn [sym]
                           (set (filter #(or (contains? (:depends %) sym)
@@ -843,23 +851,23 @@
                   (if (or (contains? @fqs sym)
                           (used-onames sym))
                     (recur (symbol (str sym "'")))
-                    (do (swap! fqs 
+                    (do (swap! fqs
                                #(-> %
                                     (assoc sym 1)
                                     (update osym dec)))
                         sym))))))
           names)))
 
-(defn process-delays [c]
+(defn process-delays [c opts]
   {:pre [c]}
   (let [process-delay (fn [c {:keys [V X lower upper] :as dly}]
                         {:pre [c
                                (or (empty? (set/intersection (fv lower) X))
                                    (empty? (set/intersection (fv upper) X)))]}
                         (prn "process delay")
-                        (prn "X" (into #{} (map unparse-free-name) X))
-                        (prn "lower" (unparse-type lower) (set/intersection (fv lower) X))
-                        (prn "upper" (unparse-type upper) (set/intersection (fv upper) X))
+                        (prn "X" (into #{} (map #(unparse-free-name % opts)) X))
+                        (prn "lower" (unparse-type lower opts) (set/intersection (fv lower) X))
+                        (prn "upper" (unparse-type upper opts) (set/intersection (fv upper) X))
                         (let [m (cond
                                   (IFn? upper) (do
                                                  (assert (= 1 (count (:methods upper))))
@@ -871,27 +879,27 @@
                                   :else (assert nil (str "What is this" (:op upper))))
                               ddom (mapv #(subst-with-constraint X c %)
                                          (:dom m))
-                              _ (prn "dom" (mapv unparse-type (:dom m)))
-                              _ (prn "ddom" (mapv unparse-type ddom))
+                              _ (prn "dom" (mapv #(unparse-type % opts) (:dom m)))
+                              _ (prn "ddom" (mapv #(unparse-type % opts) ddom))
                               rng (:rng m)
                               wrng (subst (zipmap X (repeat -wild))
                                           rng)
                               ]
-                          (prn "rng" (unparse-type rng))
-                          (prn "wrng" (unparse-type wrng))
-                          (when-let [sol (solve-app wrng (demote X lower) ddom)]
+                          (prn "rng" (unparse-type rng opts))
+                          (prn "wrng" (unparse-type wrng opts))
+                          (when-let [sol (solve-app wrng (demote X lower) ddom opts)]
                             (let [sol (:rng-t sol)
-                                  _ (prn "sol" (unparse-type sol))
-                                  c' (gen-constraint V X sol rng)]
+                                  _ (prn "sol" (unparse-type sol opts))
+                                  c' (gen-constraint V X sol rng opts)]
                               (if (or (nil? c')
                                       (seq (:delay c')))
                                 (do
                                   (prn "TODO inner cset delay")
                                   nil)
                                 (do
-                                  (prn "c'" (unparse-cset c'))
+                                  (prn "c'" (unparse-cset c' opts))
                                   (intersect-constraints
-                                    [c c'])))))))
+                                    [c c'] opts)))))))
         order (order-delays (:delay c))]
     (cond
       ; true if X's in delays are acyclic
@@ -918,7 +926,7 @@
                     c
                     (recur (dec fuel) c'))))))))
 
-(defn synthesize-result [X {constraints :delay :as c} rng gs]
+(defn synthesize-result [X {constraints :delay :as c} rng gs opts]
   {:pre [c]}
   (let [gs-names (map :name gs)]
     (cond
@@ -938,7 +946,7 @@
                                                 (Poly-constraints-fv constraints))
                                      ;; we're capturing these intentionally, don't rename
                                      (set (map :name gs)))))]
-        (prn "rng" (unparse-type rng))
+        (prn "rng" (unparse-type rng opts))
         (prn "used-onames" used-onames)
         (Poly* (mapv :name gs)
                rng
@@ -963,7 +971,7 @@
                                      (fv rng)
                                      ;; we're capturing these intentionally, don't rename
                                      (set names))))
-            _ (prn "rng" (unparse-type rng))
+            _ (prn "rng" (unparse-type rng opts))
             _ (prn "used-onames" used-onames)
             ]
         (Poly* names
@@ -986,8 +994,8 @@
       :else (do (prn "TODO return too complex" (:op rng) (:op (:type rng)))
                 nil))))
 
-; V; X; P; c |- m; cargs => T
-(defn solve-pmethod [V X m P cargs gs existing-c]
+; V X m P cargs gs existing-c Opts -> (U nil {:rng-t :interface :subst})
+(defn solve-pmethod [V X m P cargs gs existing-c opts]
   {:pre [(set? V)
          (set? X)
          (u/Type? P)
@@ -1000,56 +1008,106 @@
               (and (map? %)
                    (u/Type? (:rng-t %))
                    (map? (:subst %))))]}
-  ;(prn "solve-pmethod" (unparse-type m) (unparse-type P) (mapv unparse-type cargs))
   (when (= (count (:dom m))
            (count cargs))
-    (let [cdom (mapv #(gen-constraint V X %1 %2) cargs (:dom m))
-          ;_ (prn "cdom" (map unparse-cset cdom))
+    (let [cdom (mapv #(gen-constraint V X %1 %2 opts) cargs (:dom m))
           rng (:rng m)]
-      (when-let [exp (largest-matching-sub -any P)]
-        ;(prn "rng" (unparse-type rng))
-        ;(prn "expected return" (unparse-type exp))
-        (let [crng (gen-constraint V X rng exp)]
-          ;(prn "crng" (unparse-cset crng))
-          ;(prn "existing-c" (unparse-cset existing-c))
+      (when-let [exp (largest-matching-sub -any P opts)]
+        (let [crng (gen-constraint V X rng exp opts)]
           (when-let [c (intersect-constraints
-                         (concat [crng existing-c] cdom))]
-            ;(prn "intersected" (unparse-cset c))
-            (when-let [c (process-delays c)]
-              ;(prn "c delays" (unparse-delays (:delay c)))
-              (when-let [synth-res (synthesize-result X c rng gs)]
-                ;(prn "synth-res" (unparse-type synth-res))
-                (when-let [smret (smallest-matching-super synth-res P)]
+                         (concat [crng existing-c] cdom) opts)]
+            (when-let [c (process-delays c opts)]
+              (when-let [synth-res (synthesize-result X c rng gs opts)]
+                (when-let [smret (smallest-matching-super synth-res P opts)]
                   {:rng-t smret
                    :interface m
                    :subst (substitution-for-constraint X c m)})))))))))
 
-(def ^:dynamic *reduction-limit* 100)
-(def ^:dynamic *global-reduction-counter* nil)
-(def ^:dynamic *global-reduction-limit* 1000)
+(declare suggested-annotation-for-closure elaborated-type)
 
-(declare suggest-annotation)
+(defn suggest-annotation [closure-cache t opts]
+  {:pre [(map? closure-cache)]
+   :post [(u/Type? %)]}
+  (let [sg #(suggest-annotation closure-cache % opts)]
+    (case (:op t)
+      ;TODO handle free type variables, do they imply a polymorphic annotation, or perhaps just upcast to Any?
+      :Closure (suggested-annotation-for-closure closure-cache (:id t) opts)
+      (walk-type sg t))))
 
-(def ^:dynamic *currently-elaborating-closures* {})
+; Symbol Opts -> Type
+(defn suggested-annotation-for-closure [closure-cache cop opts]
+  {:pre [(map? closure-cache)
+         (symbol? cop)]
+   :post [(u/Type? %)]}
+  (let [{:keys [reduction-count expecteds actual-rngs] :as entry} (get closure-cache cop)
+        suggesting (::currently-suggesting-closures opts)]
+    (if (contains? suggesting cop)
+      -any ; probably in an infinite loop
+      (let [opts (assoc opts ::currently-suggesting-closures (conj suggesting cop))]
+        (cond
+          ; likely this is a good annotation for arguments
+          (= (count expecteds) 1)
+          (let [{:keys [args] :as expected} (key (first expecteds))
+                actuals (get actual-rngs expected)
+                rng (if (= (count actuals) 1)
+                      (first actuals)
+                      -any)]
+              (suggest-annotation
+                closure-cache
+                (u/make-IFn
+                  (u/make-Fn args rng))
+                opts))
 
-(declare elaborated-type)
+          ; if argument count is always the same, just suggest a [Any_0 Any_1 ... Any_n :-> Any]
+          ; annotation
+          (and (seq expecteds)
+               (apply = (map (comp count :args) (keys expecteds))))
+          (u/make-IFn
+            (u/make-Fn (vec (repeat (-> expecteds keys first :args count) -any))
+                       -any))
 
-;returns the full elaborated type for closure id
-(defn elaborated-closure-type [closure-cache cop]
+          ;otherwise we have no idea. maybe `?` is better here, but users can't write `?`.
+          :else -any)))))
+
+; Map Symbol Opts -> String
+(defn closure-report [closure-cache cop opts]
+  {:pre [(map? closure-cache)
+         (Closure? cop)]}
+  ; if a local function happens to have equivalent source and environment,
+  ; their reports will probably be conflated
+  (when-let [{:keys [reduction-count expecteds actual-rngs] :as entry} (get closure-cache (:id cop))]
+    (str "\n=== Symbolic Closure report ===\n"
+         "\tReductions: " (or reduction-count 0) "\n"
+         "\tDistinct expecteds: " (count expecteds) "\n"
+         "\tDistinct actual rngs: " (count (apply set/union (vals actual-rngs)))
+         (when (= (count expecteds) 1)
+           (let [{:keys [args] :as expected} (key (first expecteds))
+                 actuals (get actual-rngs expected)]
+             (str "\n\tSuggested argument annotations:\n"
+                  (binding [*print-level* 10
+                            *print-length* 10]
+                    (apply str (mapv (fn [t]
+                                       (let [t (suggest-annotation closure-cache t opts)]
+                                         (str "\t\t" (prn-str (unparse-type t opts)))))
+                                     args)))
+                  (when (= (count actuals) 1)
+                    (let [rng (suggest-annotation closure-cache (first actuals) opts)]
+                      (str "\n\tSuggested return annotation:\n"
+                           (binding [*print-level* 10
+                                     *print-length* 10]
+                             (str "\t\t" (prn-str (unparse-type rng opts)))))))))))))
+
+; Symbol Opts -> Type
+(defn elaborated-closure-type [closure-cache cop opts]
   {:pre [(map? closure-cache)
          (symbol? cop)]
    :post [(u/Type? %)]}
   (let [{:keys [expecteds actual-rngs original-form] :as entry} (get closure-cache cop)
-        ;_ (prn "elaborated-closure-type" cop (count expecteds) (count actual-rngs))
-        ;_ (binding [*print-length* nil
-        ;            *print-level* nil]
-        ;    (prn original-form))
-
         ; nil `entry` implies `(IFn)` annotation (dead code), because the symbolic closure
         ; was never symbolically invoked
         _ (assert ((some-fn nil? map?) entry))
         ; flag is true if this type should be recursive
-        this-flag (atom nil) 
+        this-flag (atom nil)
         this-rec-sym (gensym "rec")
         fn-type-from-expected (fn [{:keys [args] :as expected}]
                                 (let [actuals (get actual-rngs expected)
@@ -1062,18 +1120,20 @@
                                          ;          [Int -> Num])
                                          ;     =>
                                          ;     (IFn [Int -> (I Num Int)])
-                                         :rng (make-I actuals)}]
-                                  (if-let [{:keys [flag rec-sym]} (*currently-elaborating-closures* cop)]
+                                         :rng (make-I actuals)}
+                                      elaborating (::currently-elaborating-closures opts)]
+                                  (if-let [{:keys [flag rec-sym]} (elaborating cop)]
                                     (let [_ (reset! flag true)]
-                                      ;FIXME this seems buggy because below we use the return 
+                                      ;FIXME this seems buggy because below we use the return
                                       ; of this function as a Fn? in an IFn?.
                                       {:op :F :name rec-sym})
-                                    (binding [*currently-elaborating-closures*
-                                              (assoc *currently-elaborating-closures*
-                                                     cop
-                                                     {:rec-sym this-rec-sym
-                                                      :flag this-flag})]
-                                      (elaborated-type closure-cache t)))))
+                                    (elaborated-type
+                                      t
+                                      closure-cache
+                                      (assoc opts ::currently-elaborating-closures
+                                             (assoc elaborating cop
+                                                    {:rec-sym this-rec-sym
+                                                     :flag this-flag}))))))
         ms-and-ts (into []
                         (comp ; resolve an arity for this symbolic closure
                               (map (comp fn-type-from-expected key))
@@ -1095,17 +1155,15 @@
         t (cond
             @this-flag (Mu* this-rec-sym t)
             :else t)]
-    ;(prn "computed" cop)
     t))
 
-(def ^:dynamic *currently-suggesting-closures* #{})
-
-(defn elaborated-type [closure-cache t]
+; T Map Opts -> T
+(defn elaborated-type [t closure-cache opts]
   {:pre [(map? closure-cache)]
    :post [(u/Type? %)]}
-  (let [elab #(elaborated-type closure-cache %)]
+  (let [elab #(elaborated-type % closure-cache opts)]
     (case (:op t)
-      :Closure (elaborated-closure-type closure-cache (:id t))
+      :Closure (elaborated-closure-type closure-cache (:id t) opts)
       (walk-type elab t))))
 
 ; The :Closure case in `subtype?` might cause irrelevant side effects
@@ -1113,85 +1171,13 @@
 ; Of course, the type system will catch the errors if the users take our advice
 ; and actually use our suggested annotations.
 
-; Symbol -> Type
-(defn suggested-annotation-for-closure [closure-cache cop]
-  {:pre [(map? closure-cache)
-         (symbol? cop)]
-   :post [(u/Type? %)]}
-  (let [{:keys [reduction-count expecteds actual-rngs] :as entry} (get closure-cache cop)]
-    (if (contains? *currently-suggesting-closures* cop)
-      -any ; probably in an infinite loop
-      (binding [*currently-suggesting-closures* (conj *currently-suggesting-closures* cop)]
-        ;(prn "expecteds" cop entry closure-cache)
-        (cond
-          ; likely this is a good annotation for arguments
-          (= (count expecteds) 1)
-          (let [{:keys [args] :as expected} (key (first expecteds))
-                actuals (get actual-rngs expected)
-                rng (if (= (count actuals) 1)
-                      (first actuals)
-                      -any)]
-              (suggest-annotation
-                closure-cache
-                (u/make-IFn
-                  (u/make-Fn args rng))))
-          
-          ; if argument count is always the same, just suggest a [Any_0 Any_1 ... Any_n :-> Any]
-          ; annotation
-          (and (seq expecteds)
-               (apply = (map (comp count :args) (keys expecteds))))
-          (u/make-IFn
-            (u/make-Fn (vec (repeat (-> expecteds keys first :args count) -any))
-                       -any))
-
-          ;otherwise we have no idea. maybe `?` is better here, but users can't write `?`.
-          :else -any)))))
-
-(defn suggest-annotation [closure-cache t]
-  {:pre [(map? closure-cache)]
-   :post [(u/Type? %)]}
-  (let [sg #(suggest-annotation closure-cache %)]
-    (case (:op t)
-      ;TODO handle free type variables, do they imply a polymorphic annotation, or perhaps just upcast to Any?
-      :Closure (suggested-annotation-for-closure closure-cache (:id t))
-      (walk-type sg t))))
-
-(defn closure-report [closure-cache cop]
-  {:pre [(map? closure-cache)
-         (Closure? cop)]}
-  ; if a local function happens to have equivalent source and environment,
-  ; their reports will probably be conflated
-  (when-let [{:keys [reduction-count expecteds actual-rngs] :as entry} (get closure-cache (:id cop))]
-    (str "\n=== Symbolic Closure report ===\n"
-         "\tReductions: " (or reduction-count 0) "\n"
-         "\tDistinct expecteds: " (count expecteds) "\n"
-         "\tDistinct actual rngs: " (count (apply set/union (vals actual-rngs)))
-         (when (= (count expecteds) 1)
-           (let [{:keys [args] :as expected} (key (first expecteds))
-                 actuals (get actual-rngs expected)]
-             (str "\n\tSuggested argument annotations:\n"
-                  (binding [*print-level* 10
-                            *print-length* 10]
-                    (apply str (mapv (fn [t]
-                                       (let [t (suggest-annotation closure-cache t)]
-                                         (str "\t\t" (prn-str (unparse-type t)))))
-                                     args)))
-                  (when (= (count actuals) 1)
-                    (let [rng (suggest-annotation closure-cache (first actuals))]
-                      (str "\n\tSuggested return annotation:\n"
-                           (binding [*print-level* 10
-                                     *print-length* 10]
-                             (str "\t\t" (prn-str (unparse-type rng)))))))))))))
-
-(def ^:dynamic *enclosing-fn-stack* [])
-
 (declare check-symbolic-closure)
 
-; T T (Seqable T) -> (U nil '{:rng-t T :interface T})
-(defn solve-app 
+; T T (Seqable T) Opts -> (U nil '{:rng-t T :interface T})
+(defn solve-app
   "Solves |- (cop cargs ...) : P => res
   where res is a Result with the elaboration and actual type."
-  [P cop cargs]
+  [P cop cargs opts]
   {:pre [(u/Type? P)
          (u/Type? cop)
          (every? u/Type? cargs)]
@@ -1199,27 +1185,24 @@
               (and (map? %)
                    (u/Type? (:rng-t %))
                    (u/Type? (:interface %))))]}
-  ;(prn "solve-app" (:op cop))
-  ;(prn "cop" (unparse-type cop))
-  ;(prn "P" (unparse-type P))
-  ;(prn "cargs" (mapv unparse-type cargs))
   (case (:op cop)
-    :Intersection (let [successes (keep #(solve-app P % cargs) (:types cop))
+    :Intersection (let [successes (keep #(solve-app P % cargs opts) (:types cop))
                         _ (when (empty? successes)
-                            (throw (ex-info (str "Cannot invoke " (unparse-type cop))
+                            (throw (ex-info (str "Cannot invoke " (unparse-type cop opts))
                                             {type-error-kw true})))]
                     {:rng-t (make-I (map :rng-t successes))
                      :interface (make-I (map :interface successes))})
-    :Union (let [sols (map #(solve-app P % cargs) (:types cop))
+    :Union (let [sols (map #(solve-app P % cargs opts) (:types cop))
                  rng-ts (map :rng-t sols)]
              {:rng-t (make-U rng-ts)
               :interface (make-I (map :interface sols))})
-    :Base (throw (ex-info (str "Cannot invoke " (unparse-type cop))
+    :Base (throw (ex-info (str "Cannot invoke " (unparse-type cop opts))
                           {type-error-kw true}))
     :Closure (let [rifn (check-symbolic-closure
                           (u/make-IFn
                             (u/make-Fn cargs P))
-                          cop)
+                          cop
+                          opts)
                    ifn (u/ret-t rifn)
                    _ (assert (and (IFn? ifn)
                                   (= 1 (count (:methods ifn)))))
@@ -1233,8 +1216,8 @@
                  {:pre [(Fn? m)]}
                  (when (= (count cargs)
                           (count (:dom m)))
-                   (when (every? identity (map subtype? cargs (:dom m)))
-                     (when-let [rng-t (smallest-matching-super (:rng m) P)]
+                   (when (every? identity (map #(subtype? %1 %2 opts) cargs (:dom m)))
+                     (when-let [rng-t (smallest-matching-super (:rng m) P opts)]
                        {:rng-t rng-t
                         :interface (u/make-IFn m)}))))
                (:methods cop))
@@ -1247,15 +1230,14 @@
                 pconstraints (Poly-constraints cop gs)
                 existing-c (intersect-constraints
                              (concat
-                               (map #(delay-constraint V X (:lower %) (:upper %))
+                               (map #(delay-constraint V X (:lower %) (:upper %) opts)
                                     pconstraints)
                                (map (fn [{:keys [lower upper]}]
-                                      (gen-constraint V X lower upper))
-                                    pbounds)))
-                ;_ (prn "existing-c" (unparse-cset existing-c))
-                ]
+                                      (gen-constraint V X lower upper opts))
+                                    pbounds))
+                             opts)]
             (case (:op body)
-              :IFn (when-let [{:keys [rng-t interface subst]} (some #(solve-pmethod V X % P cargs gs existing-c) (:methods body))]
+              :IFn (when-let [{:keys [rng-t interface subst]} (some #(solve-pmethod V X % P cargs gs existing-c opts) (:methods body))]
                      (assert (Fn? interface))
                      {:rng-t rng-t
                       :interface {:op :PApp
@@ -1273,23 +1255,27 @@
 
 (declare check resolve-symbolic-closures)
 
-(def ^:dynamic *simplify-TypeCase* nil)
-(def ^:dynamic *disable-elaboration* nil)
-
-(defn check-form [P env e]
-  (assert (not *closure-cache*) "Recursive check-form not allowed")
-  (binding [*closure-cache* (atom {}
-                                  :validator #(and (map? %)
-                                                   (every? symbol? (keys %))))
-            *global-reduction-counter* (atom 0 :validator int?)]
-    (let [e (check P env e)]
-      (if *disable-elaboration*
-        e
-        (let [r (resolve-symbolic-closures @*closure-cache* e)
-              ; prematurely simplifies TypeCase if enabled above
-              r (binding [*simplify-TypeCase* true]
-                  (resolve-symbolic-closures @*closure-cache* r))]
-          r)))))
+; Any Env Expr Opts -> Result
+(defn check-form
+  "Checks expression e against P in env. `opts` overrides default-opts, and
+  supplies per-check state. Each call creates a fresh ::closure-cache."
+  ([P env e] (check-form P env e {}))
+  ([P env e opts]
+   (let [opts (merge default-opts
+                     opts
+                     {::closure-cache (atom {}
+                                            :validator #(and (map? %)
+                                                             (every? symbol? (keys %))))
+                      ::global-reduction-counter (atom 0 :validator int?)})
+         e (check P env e opts)]
+     (if (::disable-elaboration opts)
+       e
+       (let [closure-cache @(::closure-cache opts)
+             r (resolve-symbolic-closures closure-cache e opts)
+             ; prematurely simplifies TypeCase if enabled above
+             r (resolve-symbolic-closures closure-cache r
+                                          (assoc opts ::simplify-TypeCase true))]
+         r)))))
 
 (declare merge-TypeCases)
 
@@ -1328,7 +1314,8 @@
     :else (assert nil (str "Bad expression in visit-annotations: " (pr-str e)))))
 
 ; dirty-tree-walk expression e and resolve symbolic closures
-(defn resolve-symbolic-closures [closure-cache e]
+; Map Any Opts -> Any
+(defn resolve-symbolic-closures [closure-cache e opts]
   {:pre [(map? closure-cache)]}
   ;postwalk because suggested-annotation-for-closure already traverses its result
   ; to resolve closures, and so we can also simplify TypeCase types
@@ -1348,7 +1335,7 @@
                          original-form
                          (let [_ (assert (every? (every-pred vector? seq) ffrms)
                                          (vec ffrms))
-                               frms (mapv #(resolve-symbolic-closures closure-cache %)
+                               frms (mapv #(resolve-symbolic-closures closure-cache % opts)
                                           (apply concat ffrms))]
                            (merge-TypeCases frms))))
 
@@ -1359,16 +1346,13 @@
                      (let [[_ id] e
                            _ (assert (symbol? id))
                            ; resolve this closure type
-                           t (elaborated-closure-type closure-cache id)
+                           t (elaborated-closure-type closure-cache id opts)
                            ; convert back to syntax
-                           e (binding [*unparse-disallow-closure* true]
-                               (unparse-type t))]
-                       ; recur
-                       #_(resolve-symbolic-closures closure-cache e)
+                           e (unparse-type t (assoc opts ::unparse-disallow-closure true))]
                        e)
 
                      ;simplify TypeCase types
-                     (and *simplify-TypeCase*
+                     (and (::simplify-TypeCase opts)
                           (seq? e)
                           (= 'TypeCase (first e))
                           (next e))
@@ -1395,22 +1379,21 @@
                t)
     @cnt))
 
-; Type -> Any
-(defn wrap-enclosing-fn-cases [t]
+; Type Opts -> Any
+(defn wrap-enclosing-fn-cases [t opts]
   {:pre [(u/Type? t)]}
-  (let [; Nat (Vec T) Any -> Any
+  (let [no-wild (assoc opts ::unparse-disallow-wildcard true)
+        ; Nat (Vec T) Any -> Any
         wrap1 (fn [n stack t]
                 (if (seq stack)
                   (recur (inc n)
                          (pop stack)
                          (list 'TypeCase (list 'EnclosingFn n)
-                               (binding [*unparse-disallow-wildcard* true]
-                                 (unparse-type (peek stack)))
+                               (unparse-type (peek stack) no-wild)
                                t))
                   t))]
-    (wrap1 0 *enclosing-fn-stack*
-           (binding [*unparse-disallow-wildcard* true]
-             (unparse-type t)))))
+    (wrap1 0 (::u/enclosing-fn-stack opts)
+           (unparse-type t no-wild))))
 
 (defn ann-form? [e]
   (and (seq? e)
@@ -1429,7 +1412,7 @@
 
 ; (Seqable Any) -> Any
 ; dirty-tree-walk to merge TypeCase forms in arbitrary expressions/types
-; depends on: 
+; depends on:
 ; 1. (list 'ann e1 e2) only ever is an ann form
 ;    - local bindings cannot shadow first-order usages of 'ann
 ;    - I don't think it can appear in a type
@@ -1445,8 +1428,6 @@
                                (merge-TypeCases [e e2])
                                t)))]
     (reduce (fn [e1 e2]
-              ;(prn "e1" e1)
-              ;(prn "e2" e2)
               (cond
                 (= e1 e2) e1
 
@@ -1475,14 +1456,14 @@
                      (vector? e2)
                      (= (count e1)
                         (count e2)))
-                (mapv #(merge-TypeCases %&) e1 e2)
+                (mapv #(merge-TypeCases [%1 %2]) e1 e2)
 
                 ; TODO special handling of 'fn'
                 (and (seq? e1)
                      (seq? e2)
                      (= (count e1)
                         (count e2)))
-                (doall (map #(merge-TypeCases %&) e1 e2))
+                (doall (map #(merge-TypeCases [%1 %2]) e1 e2))
 
                 :else (throw (Exception. (str "Cannot unify fn cases: " e1 " " e2)))
                 ))
@@ -1493,15 +1474,14 @@
 (defn type-for-symbol [env e]
   (u/type-for-symbol-with env e constant-type))
 
-;P Closure -> Result
-(defn check-symbolic-closure [P-interface clos]
+; P Closure Opts -> Result
+(defn check-symbolic-closure [P-interface clos opts]
   {:pre [(u/Type? P-interface)
          (Closure? clos)]
    :post [(u/Result? %)]}
-  ;(prn "checking closure " (:expr clos) "at" (unparse-type P-interface))
   (let [_ (when-not (u/IFn? P-interface)
             (throw (ex-info (str "Expected function type annotation for function" (:expr clos)
-                                 ", found "(unparse-type P-interface))
+                                 ", found "(unparse-type P-interface opts))
                             {type-error-kw true})))
         _ (assert (= 1 (count (:methods P-interface))))
         mth (first (:methods P-interface))
@@ -1510,38 +1490,38 @@
         _ (assert (and (vector? cargs) (every? u/Type? cargs)))
         _ (assert (u/Type? P))
         enclosing-fn-stack (:enclosing-fn-stack clos)
-        _ (assert *closure-cache*)
+        cache (::closure-cache opts)
+        _ (assert cache)
         id (:id clos)
-        ;_ (prn "checking closure" id)
         _ (assert (symbol? id))
-        _ (some-> *closure-cache*
+        _ (some-> cache
                   (swap! (fn [closure-cache]
                            (update closure-cache id
                                    (fn [{i :reduction-count :as m}]
                                      (let [i ((fnil inc 0) i)]
-                                       (if (some-> *reduction-limit*
+                                       (if (some-> (::reduction-limit opts)
                                                    (< i))
                                          (throw (ex-info (str "Exceeded 'fn' checking limit, consider annotating: " (:expr clos)
-                                                              (closure-report closure-cache clos)
-                                                              ;"\n" (mapv unparse-type cargs)
+                                                              (closure-report closure-cache clos opts)
+                                                              ;"\n" (mapv #(unparse-type % opts) cargs)
                                                               )
                                                          {type-error-kw true}))
                                          (-> m
                                              (assoc :reduction-count i)
                                              (update :expecteds update {:args cargs :ret P} (fnil inc 0))))))))))
-        _ (some-> *global-reduction-counter*
+        _ (some-> (::global-reduction-counter opts)
                   (swap! (fn [i]
                            (let [i (inc i)]
-                             (if (some-> *global-reduction-limit*
+                             (if (some-> (::global-reduction-limit opts)
                                          (< i))
                                (throw (ex-info (str "Exceeded 'fn' global checking limit, consider annotating: " (:expr clos)
-                                                    (some-> *closure-cache* deref (closure-report clos))
-                                                    ;"\n" (mapv unparse-type cargs)
+                                                    (when cache (closure-report @cache clos opts))
+                                                    ;"\n" (mapv #(unparse-type % opts) cargs)
                                                     )
                                                {type-error-kw true}))
                                i)))))
-        rifn (binding [*enclosing-fn-stack* enclosing-fn-stack]
-               (check P-interface (:env clos) (:expr clos)))
+        rifn (check P-interface (:env clos) (:expr clos)
+                    (assoc opts ::u/enclosing-fn-stack enclosing-fn-stack))
         ifn (u/ret-t rifn)
         eifn (u/ret-e rifn)
         _ (assert (and (IFn? ifn)
@@ -1549,41 +1529,41 @@
         m (first (:methods ifn))
         actual-rng (:rng m)
         _ (assert (u/Type? actual-rng))
-        _ (some-> *closure-cache*
+        _ (some-> cache
                   (swap! assoc-in [id :original-form] (:expr clos)))
-        _ (some-> *closure-cache*
+        _ (some-> cache
                   (swap! update-in [id :forms] (fnil conj []) eifn))
-        _ (some-> *closure-cache*
+        _ (some-> cache
                   (swap! update-in [id :actual-rngs {:args cargs :ret P}]
                          (fn [actual-rngs]
                            (conj (or actual-rngs #{}) actual-rng))))]
     rifn
     ))
 
-(defn maybe-check-symbolic-closure [P clos]
+; P Closure Opts -> (U nil Result)
+(defn maybe-check-symbolic-closure [P clos opts]
   {:pre [(u/Type? P)
          (Closure? clos)]
    :post [((some-fn nil? u/Result?) %)]}
   (u/handle-type-error (constantly nil)
-    (check-symbolic-closure P clos)))
+    (check-symbolic-closure P clos opts)))
 
-#_
-(t/ann check [P Env E :-> T])
-(defn check [P env e]
+; P Env Expr Opts -> Result
+(defn check [P env e opts]
   {:pre [(u/Type? P)
          (map? env)]
    :post [(u/Result? %)]}
   (cond
     ; locals shadow globals
     (symbol? e) (let [t (type-for-symbol env e)
-                      m (smallest-matching-super t P)]
-                  (u/->Result e (check-match t P m e)))
-    (vector? e) (let [rs (mapv #(check -wild env %) e)
+                      m (smallest-matching-super t P opts)]
+                  (u/->Result e (check-match t P m e opts)))
+    (vector? e) (let [rs (mapv #(check -wild env % opts) e)
                       t {:op :Seq
                          :type (make-U (map u/ret-t rs))}
-                      m (smallest-matching-super t P)]
+                      m (smallest-matching-super t P opts)]
                   (u/->Result (mapv u/ret-e rs)
-                              (check-match t P m e)))
+                              (check-match t P m e opts)))
     ((every-pred seq? seq) e)
              (let [[op & args] e]
                (case op
@@ -1592,12 +1572,11 @@
                                (throw (ex-info (str "Extra arguments to 'ann': " more)
                                                {type-error-kw true})))
                            _ (assert (= 2 (count args)) "Not enough arguments to 'ann'")
-                           r (check (parse-type at) env e')
+                           r (check (parse-type at opts) env e' opts)
                            t (u/ret-t r)
-                           m (smallest-matching-super t P)
-                           mtc (check-match t P m e)]
-                       ;(prn "ann")
-                       (u/->Result (list 'ann (u/ret-e r) (unparse-type mtc))
+                           m (smallest-matching-super t P opts)
+                           mtc (check-match t P m e opts)]
+                       (u/->Result (list 'ann (u/ret-e r) (unparse-type mtc opts))
                                    mtc))
                  let (let [[b body & more] args
                            _ (when more
@@ -1612,7 +1591,8 @@
                                         (list (list 'fn [(first b)] e)
                                               (second b)))
                                       body
-                                      (reverse b))))
+                                      (reverse b))
+                              opts))
                  (fn fn*)
                     (let [[plist body & more] args
                           _ (when more
@@ -1628,26 +1608,16 @@
                           r (cond
                               (= -wild P) (let [t {:op :Closure
                                                    :id (gensym 'closure)
-                                                   :enclosing-fn-stack *enclosing-fn-stack*
+                                                   :enclosing-fn-stack (::u/enclosing-fn-stack opts)
                                                    :env env
                                                    :expr e}
-                                                _ (swap! *closure-cache* assoc-in [(:id t) :the-closure] t)
-                                                ; check at [Nothing ... :-> ?] to collect minimal annotation
-                                                ; if this closure is never exercised
-                                                ; alternatively, can could just before elaboration into internal lang
-                                                ; as needed.
-                                                #_#_
-                                                _ (check-symbolic-closure
-                                                    (u/make-IFn
-                                                      (u/make-Fn (vec (repeat (count plist) u/-nothing))
-                                                                 -wild))
-                                                    t)]
+                                                _ (swap! (::closure-cache opts) assoc-in [(:id t) :the-closure] t)]
                                             (u/->Result (list 'ann
                                                               (list ::ClosureFormsByID
                                                                     {:original-form e
                                                                      :ids [(:id t)]})
-                                                              (binding [*unparse-closure-by-id* true]
-                                                                (wrap-enclosing-fn-cases t)))
+                                                              (wrap-enclosing-fn-cases
+                                                                t (assoc opts ::unparse-closure-by-id true)))
                                                         t))
                               (IFn? P) (let [methodrs (mapv (fn [m]
                                                               {:pre [(Fn? m)]
@@ -1657,25 +1627,22 @@
                                                                 (throw (ex-info (str "Function does not match expected number of parameters"
                                                                                      "\nActual:\n\t" (count plist)
                                                                                      "\nExpected:\n\t" (count (:dom m))
-                                                                                     "\nExpected type:\n\t" (unparse-type m)
+                                                                                     "\nExpected type:\n\t" (unparse-type m opts)
                                                                                      "\nin:\n\t" e)
                                                                                 {type-error-kw true})))
-                                                              ;(prn "checking lambda" e)
-                                                              ;(prn "method" (unparse-type m))
                                                               (let [;demote wildcards
                                                                     ; FIXME if we have wildcards in the domain, it might be more useful to return
                                                                     ; a Closure type after verifying this arity matches. But what if
                                                                     ; we want to attach some information to the Closure type?
                                                                     ddom (mapv #(demote #{} %) (:dom m))
                                                                     env (merge env (zipmap plist ddom))
-                                                                    rrng (binding [*enclosing-fn-stack*
-                                                                                   (conj *enclosing-fn-stack*
-                                                                                         ; erase wildcards to prevent them appearing
-                                                                                         ; in elaboration
-                                                                                         ; eg. [Int -> ?] => [Int -> Any]
-                                                                                         ; eg. [? -> Int] => [Nothing -> Int]
-                                                                                         (promote #{} m))]
-                                                                           (check (:rng m) env body))
+                                                                    rrng (check (:rng m) env body
+                                                                                (update opts ::u/enclosing-fn-stack (fnil conj [])
+                                                                                        ; erase wildcards to prevent them appearing
+                                                                                        ; in elaboration
+                                                                                        ; eg. [Int -> ?] => [Int -> Any]
+                                                                                        ; eg. [? -> Int] => [Nothing -> Int]
+                                                                                        (promote #{} m)))
                                                                     rng (u/ret-t rrng)]
                                                                 (u/->Result
                                                                   (list 'fn plist (u/ret-e rrng))
@@ -1688,54 +1655,50 @@
                                                       (mapv u/ret-t methodrs))
                                              es (map u/ret-e methodrs)
                                              _ (assert (seq es))
-                                             ;_ (do (prn "merging") (mapv prn es))
                                              e (merge-TypeCases es)]
-                                         ;(prn "=>")
-                                         ;(prn e)
                                          (u/->Result e t))
                               ; TODO unit tests for polymorphically annotated fn's
                               (Poly? P) (let [gs (Poly-frees P)
                                               gs-names (mapv :name gs)
                                               t (Poly-body P gs)
-                                              r (check t env e)]
+                                              r (check t env e opts)]
                                           (update r :t
                                                   #(Poly* gs-names %
                                                           :original-names (mapv :original-name gs))))
                               (= -any P) (u/->Result e -any)
                               ;; TODO unions of functions
                               :else (throw (ex-info (str "Function does not match expected type:"
-                                                         "\nExpected:\n\t" (unparse-type P)
+                                                         "\nExpected:\n\t" (unparse-type P opts)
                                                          "\nin:\n\t" e)
                                                     {type-error-kw true})))]
                       r)
-                 (let [rcop (check -wild env op)
+                 (let [rcop (check -wild env op opts)
                        cop (u/ret-t rcop)
-                       rcargs (mapv #(check -wild env %) args)
+                       rcargs (mapv #(check -wild env % opts) args)
                        cargs (mapv u/ret-t rcargs)]
-                   (if-let [{:keys [interface] :as sol} (solve-app P cop cargs)]
+                   (if-let [{:keys [interface] :as sol} (solve-app P cop cargs opts)]
                      (let [eop (u/ret-e rcop)
                            previous-papps (count-papps cop)
                            new-papps (count-papps cop)]
-                       ;(prn "eop" eop)
                        (u/->Result (list* (if (or (= cop interface)
                                                   (= previous-papps new-papps))
                                             eop
-                                            (list 'ann eop (binding [*unparse-closure-by-id* true]
-                                                             (wrap-enclosing-fn-cases
-                                                               interface))))
+                                            (list 'ann eop (wrap-enclosing-fn-cases
+                                                             interface
+                                                             (assoc opts ::unparse-closure-by-id true))))
                                           (map u/ret-e rcargs))
                                    (:rng-t sol)))
                      (throw (ex-info (str "Could not apply function: "
                                           "\nFunction:\n\t"
-                                          (u/indent-str-by "\t" (with-out-str (pprint (unparse-type cop))))
-                                          "\nArguments:\n" (apply str (map #(println-str (str "\t" %)) (map unparse-type cargs)))
-                                          "Expected:\n\t" (unparse-type P)
+                                          (u/indent-str-by "\t" (with-out-str (pprint (unparse-type cop opts))))
+                                          "\nArguments:\n" (apply str (map #(println-str (str "\t" %)) (map #(unparse-type % opts) cargs)))
+                                          "Expected:\n\t" (unparse-type P opts)
                                           "\n\nin:\n\t" e)
                                      {type-error-kw true}))))))
     ((some-fn integer? string?) e) (let [t (u/type-for-value e)
-                                         m (smallest-matching-super t P)]
+                                         m (smallest-matching-super t P opts)]
                                      (u/->Result e
-                                                 (check-match t P m e)))
+                                                 (check-match t P m e opts)))
     :else (assert nil (str "Bad expression in check: " (pr-str e)))))
 
 ;assumes form is well-typed
