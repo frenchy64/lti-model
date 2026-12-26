@@ -160,6 +160,91 @@
      :flows (vec (for [[j s] (map-indexed vector steps)]
                    {:current? (= j i) :text (flow/flow-line (:flow s))}))}))
 
+(defn- contains-form? [tree f]
+  (boolean (some #(= f %) (tree-seq coll? seq tree))))
+
+(defn- lambda-call
+  "For ((fn [p ...] body) a ...) or (app (fn [p ...] body) a ...): {:fn fn-form :args args}."
+  [f]
+  (when (seq? f)
+    (let [[op & args] f]
+      (cond
+        (and (seq? op) (= 'fn (first op))) {:fn op :args args}
+        (and (= 'app op) (seq? (first args)) (= 'fn (first (first args))))
+        {:fn (first args) :args (rest args)}))))
+
+(defn- origin-of
+  "The argument form passed to the parameter `sym` of a lambda whose body contains
+   `loc`, as {:arg form}, or nil. Found in the source, so the checker need not track it."
+  [top sym loc]
+  (first
+    (for [f (tree-seq coll? seq top)
+          :let [{lam :fn args :args} (lambda-call f)]
+          :when lam
+          :let [[_ params & body] lam
+                i (when (vector? params) (.indexOf ^java.util.List params sym))]
+          :when (and i (>= i 0) (< i (count args))
+                     (some #(contains-form? % loc) body))]
+      {:arg (nth args i)})))
+
+(defn- origin-chain
+  "Follows the parameter `sym` outwards through enclosing lambdas whose arguments are
+   themselves parameters, until a form that is not a parameter. Returns {:arg form
+   :path [params]} with the parameters passed through, innermost first, or nil."
+  [top sym loc]
+  (loop [sym sym path []]
+    (when-let [{arg :arg} (origin-of top sym loc)]
+      (let [path (conj path sym)]
+        (if (and (symbol? arg) (not (some #{arg} path)))
+          (recur arg path)
+          {:arg arg :path path})))))
+
+(defn- mark-lines
+  "A caret line under each marked form, ending with its number."
+  [src marks]
+  (for [{:keys [form n]} marks
+        :let [[s e] (span-of src form)]
+        :when s]
+    (str (apply str (repeat (+ 2 s) \space))
+         (apply str (repeat (- e s) \^))
+         " [" n "]")))
+
+(defn- application-report
+  "Lines saying what was passed to what in a failed application: the source with a
+   numbered caret line under each form it mentions, then one numbered sentence per form.
+   Returns nil unless the failure is an application with arguments."
+  [top loc data]
+  (let [{::u/keys [function arguments]} data]
+    (when (and function (seq? loc) (seq arguments))
+      (let [src (pr-str top)
+            head (first loc)
+            numbered (vec (map-indexed
+                            (fn [k [i [af aT]]]
+                              (let [origin (when (symbol? af) (origin-chain top af loc))]
+                                {:n (inc k) :i i :af af :aT aT
+                                 :form (if origin (:arg origin) af)
+                                 :path (:path origin)
+                                 :origin? (boolean origin)}))
+                            (map-indexed vector arguments)))
+            loc-n (inc (count numbered))
+            prose (concat
+                    (for [{:keys [n form af aT i path origin?]} numbered]
+                      (if origin?
+                        (str "[" n "] " (pr-str form) " is passed to a function as "
+                             (str/join ", then as " (reverse path))
+                             ", which has type " aT ".")
+                        (str "[" n "] " (pr-str af) " is passed to " (pr-str head)
+                             " as argument " (inc i) ", which has type " aT ".")))
+                    [(str "[" loc-n "] " (pr-str loc) " applies " (pr-str head)
+                          " (of type " (str function) ") to "
+                          (str/join ", " (map pr-str (rest loc))) ".")])
+            marks (concat (for [{:keys [n form]} numbered] {:form form :n n})
+                          [{:form loc :n loc-n}])]
+        (concat [(str "  " src)]
+                (mark-lines src marks)
+                [""]
+                (map #(str "  " %) prose))))))
+
 (defn format-type-error
   "Explains a type error raised while checking the top-level form `top`.
    `ex` is the ExceptionInfo the checker threw."
@@ -167,9 +252,12 @@
   (u/check-interrupt!)
   (let [data (ex-data ex)
         loc (::u/loc data)
+        report (application-report top loc data)
         lines (cond-> [(headline ex data)]
-                loc (into (when-let [[src caret] (caret-lines top loc)]
-                            ["" (str "  " src) (str "  " caret)]))
+                report (into (cons "" report))
+                (and loc (not report))
+                (into (when-let [[src caret] (caret-lines top loc)]
+                        ["" (str "  " src) (str "  " caret)]))
                 :always (into (let [ds (vec (details data))]
                                 (when (seq ds) (into [""] ds))))
                 :always (into (flow-lines data)))]

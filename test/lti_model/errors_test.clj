@@ -64,12 +64,37 @@
   (testing "caret underlines the failing application"
     (let [lines (str/split-lines (error-report '? '(inc "a")))]
       (is (some #{"  (inc \"a\")"} lines))
-      (is (= "  ^^^^^^^^^" (caret-line (error-report '? '(inc "a")))))))
+      (is (= "  ^^^^^^^^^ [2]"
+             (first (filter #(str/ends-with? % "[2]") (str/split-lines (error-report '? '(inc "a")))))))))
   (testing "caret under a symbol matches a whole token only"
     ; `x` also occurs inside the printed `Str`-free source `(ann (fn [x] x) ...)`
     ; at index 10 (the parameter), and the caret must land there.
     (let [r (error-report '[Int :-> Int] '(ann (fn [x] x) [Str :-> Int]))]
       (is (= (str "  " (str/join (repeat 10 \space)) "^") (caret-line r))))))
+
+(deftest report-labels-test
+  (let [r (error-report '? '(app (fn [x] (inc x)) "a"))]
+    (testing "the argument and the failing application each get a numbered caret line"
+      (is (str/includes? r "^^^ [1]"))
+      (is (str/includes? r "^^^^^^^ [2]")))
+    (testing "the prose says what was passed to what, by number"
+      (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
+      (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))))
+
+(deftest report-two-level-lambdas-test
+  (testing "an argument passed through two lambdas is traced back to the value at the outside"
+    (let [top '(app (fn [x] (app (fn [y] (inc y)) x)) "a")
+          r (error-report '? top)]
+      (is (str/includes? r "[1] \"a\" is passed to a function as x, then as y, which has type Str."))
+      (is (str/includes? r "[2] (inc y) applies inc (of type [Int :-> Int]) to y."))
+      (testing "the caret for \"a\" is under the value, not under the parameter"
+        (let [src (pr-str top)
+              caret (first (filter #(str/ends-with? % "[1]") (str/split-lines r)))]
+          (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of caret "^")))))))
+  (testing "an argument computed inside the outer lambda is labelled as that application"
+    (let [r (error-report '? '(app (fn [x] (app (fn [y] (inc y)) (inc x))) "a"))]
+      (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
+      (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))))
 
 (deftest report-details-test
   (testing "application failure lists function and arguments"
