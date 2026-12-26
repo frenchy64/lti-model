@@ -199,11 +199,28 @@
           (recur arg path)
           {:arg arg :path path})))))
 
+(defn- last-span
+  "[start end) of the last whole-token occurrence of the printed `form` in `src`, or nil.
+   For a symbol the last occurrence is the use, when the symbol is also a parameter."
+  [src form]
+  (let [part (pr-str form)
+        ok? (fn [i]
+              (and (or (zero? i) (delimiter? (.charAt ^String src (dec i))))
+                   (let [j (+ i (count part))]
+                     (or (>= j (count src)) (delimiter? (.charAt ^String src j))))))
+        starts (loop [from 0 acc []]
+                 (if-let [i (str/index-of src part from)]
+                   (recur (inc i) (cond-> acc (ok? i) (conj i)))
+                   acc))]
+    (when-let [i (peek starts)]
+      [i (+ i (count part))])))
+
 (defn- mark-lines
-  "A caret line under each marked form, ending with its number."
+  "A caret line under each marked form, ending with its number. A mark may give its
+   own :span instead of being found by its form."
   [src marks]
-  (for [{:keys [form n]} marks
-        :let [[s e] (span-of src form)]
+  (for [{:keys [form n span]} marks
+        :let [[s e] (or span (span-of src form))]
         :when s]
     (str (apply str (repeat (+ 2 s) \space))
          (apply str (repeat (- e s) \^))
@@ -245,6 +262,51 @@
                 [""]
                 (map #(str "  " %) prose))))))
 
+(defn- annotation-type
+  "The type T of the outermost (ann e T) whose e contains loc, or nil."
+  [top loc]
+  (first (for [f (tree-seq seq? seq top)
+               :when (and (seq? f) (= 'ann (first f)) (= 3 (count f))
+                          (contains-form? (second f) loc))]
+           (nth f 2))))
+
+(defn- mismatch-report
+  "Lines linking the two places in a type mismatch: the annotation's expected type, and
+   the form whose actual type is wrong, with the form its value came from when it is a
+   parameter. Numbered labels refer to each other in the prose. Returns nil unless the
+   failure is a mismatch with a location."
+  [top loc data]
+  (let [{::u/keys [actual expected]} data]
+    (when (and actual expected loc (not (::u/function data)))
+      (let [src (pr-str top)
+            ann-t (annotation-type top loc)
+            origin (when (symbol? loc) (origin-chain top loc loc))
+            ann-n (when ann-t 1)
+            origin-n (when origin (inc (or ann-n 0)))
+            loc-n (+ 1 (or ann-n 0) (if origin 1 0))
+            expected-text (if ann-t
+                            (str "[" ann-n "] " (pr-str ann-t) " is the expected type, from the annotation.")
+                            nil)
+            numbered (concat
+                       (when ann-t [{:form ann-t :n ann-n :span (span-of src ann-t)}])
+                       (when origin [{:form (:arg origin) :n origin-n}])
+                       [{:form loc :n loc-n :span (last-span src loc)}])
+            prose (concat
+                    (when expected-text [expected-text])
+                    (when origin
+                      [(str "[" origin-n "] " (pr-str (:arg origin))
+                            " is passed to a function as "
+                            (str/join ", then as " (reverse (:path origin)))
+                            ", which has type " actual ".")])
+                    [(str "[" loc-n "] " (pr-str loc) " has type " actual
+                          (if ann-t
+                            (str ", but [" ann-n "] expects " expected ".")
+                            (str ", but the surrounding expression expects " expected ".")))])]
+        (concat [(str "  " src)]
+                (mark-lines src numbered)
+                [""]
+                (map #(str "  " %) prose))))))
+
 (defn format-type-error
   "Explains a type error raised while checking the top-level form `top`.
    `ex` is the ExceptionInfo the checker threw."
@@ -252,7 +314,8 @@
   (u/check-interrupt!)
   (let [data (ex-data ex)
         loc (::u/loc data)
-        report (application-report top loc data)
+        report (or (application-report top loc data)
+                   (mismatch-report top loc data))
         lines (cond-> [(headline ex data)]
                 report (into (cons "" report))
                 (and loc (not report))

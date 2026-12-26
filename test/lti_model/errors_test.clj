@@ -67,10 +67,11 @@
       (is (= "  ^^^^^^^^^ [2]"
              (first (filter #(str/ends-with? % "[2]") (str/split-lines (error-report '? '(inc "a")))))))))
   (testing "caret under a symbol matches a whole token only"
-    ; `x` also occurs inside the printed `Str`-free source `(ann (fn [x] x) ...)`
-    ; at index 10 (the parameter), and the caret must land there.
-    (let [r (error-report '[Int :-> Int] '(ann (fn [x] x) [Str :-> Int]))]
-      (is (= (str "  " (str/join (repeat 10 \space)) "^") (caret-line r))))))
+    ; `x` also occurs as the parameter in `(ann (fn [x] x) ...)`, at index 9, so the
+    ; caret for the mismatched body `x` (index 13) must not land on the parameter.
+    (let [r (error-report '[Int :-> Int] '(ann (fn [x] x) [Str :-> Int]))
+          line (first (filter #(str/ends-with? % "[2]") (str/split-lines r)))]
+      (is (= (str "  " (str/join (repeat 13 \space)) "^ [2]") line)))))
 
 (deftest report-labels-test
   (let [r (error-report '? '(app (fn [x] (inc x)) "a"))]
@@ -95,6 +96,54 @@
     (let [r (error-report '? '(app (fn [x] (app (fn [y] (inc y)) (inc x))) "a"))]
       (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
       (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))))
+
+(deftest report-latest-repl-interaction-test
+  ; (app (fn [x] (app inc x)) "a"): inc is passed to app, and "a" reaches it through x
+  (let [top '(app (fn [x] (app inc x)) "a")
+        r (error-report '? top)
+        lines (str/split-lines r)
+        src (pr-str top)]
+    (testing "the report labels inc, \"a\" and the inner application, in that order"
+      (is (str/includes? r "[1] inc is passed to app as argument 1, which has type [Int :-> Int]."))
+      (is (str/includes? r "[2] \"a\" is passed to a function as x, which has type Str."))
+      (is (str/includes? r "[3] (app inc x) applies app (of type (All [a b] [[a :-> b] a :-> b])) to inc, x.")))
+    (testing "each label has a caret line under its form"
+      (let [caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) lines)))]
+        (is (= (+ 2 (str/index-of src "inc")) (str/index-of (caret 1) "^")))
+        (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of (caret 2) "^")))
+        (is (= (+ 2 (str/index-of src "(app inc x)")) (str/index-of (caret 3) "^")))))
+    (testing "the diagram names the three arguments and the flows from \"a\" to the parameter"
+      (is (str/includes? r "1 Str          -> 2 a            a"))
+      (is (str/includes? r "2 a            -> 3 Int          arg 1")))
+    (testing "step-through has the four flows of the diagram"
+      (let [w (errors/flow-walk top (type-err '? top))]
+        (is (= 4 (count (:steps w))))
+        (is (= [1 2] [(get-in (first (:steps w)) [:flow :from])
+                      (get-in (first (:steps w)) [:flow :to])]))))))
+
+(deftest report-linked-mismatch-test
+  ; (ann ((fn [x] x) 1) Str): the expected Str is in the annotation, the Int comes from 1
+  (let [top '(ann ((fn [x] x) 1) Str)
+        r (error-report '? top)
+        lines (str/split-lines r)
+        src (pr-str top)
+        caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) lines)))
+        col (fn [part] (+ 2 (str/index-of src part)))]
+    (testing "the expected type, the value's origin and the mismatched form are numbered"
+      (is (str/includes? r "[1] Str is the expected type, from the annotation."))
+      (is (str/includes? r "[2] 1 is passed to a function as x, which has type Int."))
+      (is (str/includes? r "[3] x has type Int, but [1] expects Str.")))
+    (testing "each label's caret is under its own form, not under the parameter"
+      (is (= (col "Str") (str/index-of (caret 1) "^")))
+      (is (= (+ 2 (str/index-of src "1)")) (str/index-of (caret 2) "^")))
+      (is (= (+ 2 (str/last-index-of src "x")) (str/index-of (caret 3) "^"))))))
+
+(deftest report-mismatch-without-annotation-test
+  ; the expected type is the surrounding one, so there is no annotation to link to
+  (let [r (error-report 'Str '((fn [x] x) 1))]
+    (is (str/includes? r "[1] 1 is passed to a function as x, which has type Int."))
+    (is (str/includes? r "[2] x has type Int, but the surrounding expression expects Str."))
+    (is (not (str/includes? r "from the annotation")))))
 
 (deftest report-details-test
   (testing "application failure lists function and arguments"
