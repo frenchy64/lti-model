@@ -173,14 +173,49 @@
         (and (= 'app op) (seq? (first args)) (= 'fn (first (first args))))
         {:fn (first args) :args (rest args)}))))
 
+(defn- scoped-forms
+  "Every subform of form as {:form f :env env}, where env maps each name in scope at f
+   to the value a let bound it to, or to nil for a name a fn parameter binds. let
+   bindings are sequential: each value sees the bindings before it."
+  ([form] (scoped-forms form {}))
+  ([form env]
+   (cond
+     (and (seq? form) (= 'let (first form)) (vector? (second form)))
+     (let [[_ bindings & body] form
+           [env' out] (reduce (fn [[e out] [b v]]
+                                [(assoc e b v) (into out (scoped-forms v e))])
+                              [env []] (partition 2 bindings))]
+       (into [{:form form :env env}]
+             (concat out (mapcat #(scoped-forms % env') body))))
+
+     (and (seq? form) (= 'fn (first form)) (vector? (second form)))
+     (let [[_ params & body] form
+           env' (reduce #(assoc %1 %2 nil) env (filter symbol? params))]
+       (into [{:form form :env env}] (mapcat #(scoped-forms % env') body)))
+
+     (seq? form) (into [{:form form :env env}] (mapcat #(scoped-forms % env) form))
+     (vector? form) (into [{:form form :env env}] (mapcat #(scoped-forms % env) form))
+     :else [])))
+
+(defn- applications
+  "Every application in top as [fn-form args]: a lambda applied directly, and a call
+   (f a ...) of a name whose binding in scope at the call is a lambda."
+  [top]
+  (for [{:keys [form env]} (scoped-forms top)
+        :let [direct (lambda-call form)
+              head (when (and (seq? form) (symbol? (first form)))
+                     (get env (first form)))]
+        :when (or direct (and (seq? head) (= 'fn (first head))))]
+    (if direct
+      [(:fn direct) (:args direct)]
+      [head (rest form)])))
+
 (defn- origin-of
   "The argument form passed to the parameter `sym` of a lambda whose body contains
    `loc`, as {:arg form}, or nil. Found in the source, so the checker need not track it."
   [top sym loc]
   (first
-    (for [f (tree-seq coll? seq top)
-          :let [{lam :fn args :args} (lambda-call f)]
-          :when lam
+    (for [[lam args] (applications top)
           :let [[_ params & body] lam
                 i (when (vector? params) (.indexOf ^java.util.List params sym))]
           :when (and i (>= i 0) (< i (count args))
@@ -307,6 +342,33 @@
                 [""]
                 (map #(str "  " %) prose))))))
 
+(defn- invoke-report
+  "Lines for a call of a value that is not a function: the binding the callee's name
+   refers to in scope at the call, and the call itself. Returns nil unless the failure
+   is such a call."
+  [top loc data]
+  (let [{::u/keys [callee]} data]
+    (when (and callee (seq? loc) (symbol? (first loc)))
+      (let [head (first loc)
+            src (pr-str top)
+            env (:env (first (filter #(= loc (:form %)) (scoped-forms top))))
+            bound (get env head)
+            bound-n (when bound 1)
+            loc-n (if bound 2 1)
+            numbered (concat
+                       (when bound [{:form bound :n bound-n}])
+                       [{:form loc :n loc-n}])
+            prose (concat
+                    (when bound
+                      [(str "[" bound-n "] " (pr-str bound) " is bound to " head
+                            ", which has type " callee ".")])
+                    [(str "[" loc-n "] " (pr-str loc) " calls " head ", which has type "
+                          callee ", but only functions can be called.")])]
+        (concat [(str "  " src)]
+                (mark-lines src numbered)
+                [""]
+                (map #(str "  " %) prose))))))
+
 (defn format-type-error
   "Explains a type error raised while checking the top-level form `top`.
    `ex` is the ExceptionInfo the checker threw."
@@ -315,6 +377,7 @@
   (let [data (ex-data ex)
         loc (::u/loc data)
         report (or (application-report top loc data)
+                   (invoke-report top loc data)
                    (mismatch-report top loc data))
         lines (cond-> [(headline ex data)]
                 report (into (cons "" report))

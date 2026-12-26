@@ -145,6 +145,37 @@
     (is (str/includes? r "[2] x has type Int, but the surrounding expression expects Str."))
     (is (not (str/includes? r "from the annotation")))))
 
+(deftest report-let-bound-lambda-test
+  ; (let [f (fn [x] (inc x))] (f "a")): "a" reaches inc through the call to f
+  (let [top '(let [f (fn [x] (inc x))] (f "a"))
+        r (error-report '? top)
+        src (pr-str top)]
+    (testing "the argument is labelled as the value passed to the let-bound function"
+      (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
+      (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))
+    (testing "the caret for \"a\" is under the value at the call, not under the parameter"
+      (let [caret (first (filter #(str/ends-with? % "[1]") (str/split-lines r)))]
+        (is (= (+ 2 (str/last-index-of src "\"a\"")) (str/index-of caret "^")))))))
+
+(deftest report-invoke-non-function-test
+  (testing "calling a let-bound non-function labels the binding and the call"
+    (let [top '(let [f 1] (f "a"))
+          r (error-report '? top)]
+      (is (str/starts-with? r "Cannot invoke Int"))
+      (is (str/includes? r "[1] 1 is bound to f, which has type Int."))
+      (is (str/includes? r "[2] (f \"a\") calls f, which has type Int, but only functions can be called."))))
+  (testing "shadowing: the binding in scope at the call is the later one, so the lambda is not used"
+    (let [top '(let [f (fn [x] (inc x)) f 1] (f "a"))
+          r (error-report '? top)]
+      (is (str/includes? r "[1] 1 is bound to f, which has type Int."))
+      (is (not (str/includes? r "[1] (fn")))))
+  (testing "a parameter that shadows a let name is not treated as the let's binding"
+    (let [top '(let [f 1] ((fn [f] (f "a")) 2))
+          r (error-report '? top)]
+      (is (str/starts-with? r "Cannot invoke Int"))
+      (is (not (str/includes? r "[1] 1 is bound to f")))
+      (is (not (str/includes? r "[2] (f \"a\")"))))))
+
 (deftest report-details-test
   (testing "application failure lists function and arguments"
     (let [r (error-report '? '(inc "a"))]

@@ -1211,7 +1211,8 @@
              {:rng-t (make-U rng-ts)
               :interface (make-I (map :interface sols))})
     :Base (throw (ex-info (str "Cannot invoke " (unparse-type cop opts))
-                          {type-error-kw true}))
+                          {type-error-kw true
+                           ::u/callee (unparse-type cop opts)}))
     :Closure (let [rifn (check-symbolic-closure
                           (u/make-IFn
                             (u/make-Fn cargs P))
