@@ -122,6 +122,36 @@
                            {:flow f
                             :spans (vec (remove nil? (spans-of f)))}))}))))))
 
+(defn segments
+  "The text `s` cut into consecutive pieces [{:text :marked?}], where marked? says
+   whether the piece lies inside one of the [start end) `spans`."
+  [s spans]
+  (let [marked (reduce (fn [m [start end]] (into m (range start end))) #{} spans)]
+    (vec (for [idxs (partition-by #(contains? marked %) (range (count s)))]
+           {:text (subs s (first idxs) (inc (last idxs)))
+            :marked? (contains? marked (first idxs))}))))
+
+(defn step-frame
+  "The data for showing step `i` (0-based) of the walk `w` from flow-walk:
+     {:index i :count n
+      :source  [segment ...]          the source, with the step's spans marked
+      :shapes  [{:title :segments}]   each signature/argument/expected text, with the
+                                      atoms of this step's flow marked
+      :flows   [{:current? :text}]    every flow in order, the step's one flow current}
+   A segment is as returned by segments."
+  [{:keys [src shapes steps]} i]
+  (let [{:keys [flow spans]} (nth steps i)
+        active #{(:from flow) (:to flow)}]
+    {:index i
+     :count (count steps)
+     :source (segments src spans)
+     :shapes (vec (for [{:keys [title text marks]} shapes]
+                    {:title title
+                     :segments (segments text (for [m marks :when (active (:num m))]
+                                                [(:start m) (:end m)]))}))
+     :flows (vec (for [[j s] (map-indexed vector steps)]
+                   {:current? (= j i) :text (flow/flow-line (:flow s))}))}))
+
 (defn format-type-error
   "Explains a type error raised while checking the top-level form `top`.
    `ex` is the ExceptionInfo the checker threw."

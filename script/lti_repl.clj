@@ -362,15 +362,11 @@
 (defn- visible-len [s]
   (count (str/replace s #"\u001b\[[0-9;]*m" "")))
 
-(defn- highlight
-  "src with the characters inside the [start end) spans in reverse video."
-  [src spans]
-  (let [marked (reduce (fn [m [s e]] (into m (range s e))) #{} spans)]
-    (apply str (map-indexed (fn [i c]
-                              (if (marked i)
-                                (str esc "[7m" c esc "[27m")
-                                c))
-                            src))))
+(defn- render-segments
+  "The segments from errors/segments as text, the marked ones in reverse video."
+  [segs]
+  (apply str (for [{:keys [text marked?]} segs]
+               (if marked? (str esc "[7m" text esc "[27m") text))))
 
 (defn step-through!
   "Shows the data flow of the last type error one step at a time. The source
@@ -386,12 +382,11 @@
       (when (pos? drawn)
         (print (str esc "[" drawn "A\r" esc "[J")))
       (let [{w :walk i :i} (peek stack)
-            {:keys [src steps shapes]} w
-            n (count steps)
-            {:keys [flow spans into]} (nth steps i)
+            {:keys [index total shapes source flows]} (errors/step-frame w i)
+            into (:into (nth (:steps w) i))
             depth (dec (count stack))
             lines (concat
-                    [(str esc (colors :bold) "Data flow step " (inc i) " of " n reset-color
+                    [(str esc (colors :bold) "Data flow step " (inc index) " of " total reset-color
                           (when (pos? depth) (str " (nested " depth " deep)"))
                           esc (colors :dim)
                           (str "  (right/enter next, left back, "
@@ -399,17 +394,13 @@
                                (when (pos? depth) "backspace out, ")
                                "q quit)")
                           reset-color)]
-                    [(str "  " (highlight src spans))]
-                    ; the signature and argument types, with the atoms this step's flow touches
-                    (for [{:keys [title text marks]} shapes]
-                      (let [active #{(:from flow) (:to flow)}]
-                        (str "  " title ": "
-                             (highlight text (for [m marks :when (active (:num m))]
-                                               [(:start m) (:end m)])))))
-                    (for [[j s] (map-indexed vector steps)]
-                      (if (= j i)
-                        (str esc (colors :yellow) "> " (flow/flow-line (:flow s)) reset-color)
-                        (str "  " (flow/flow-line (:flow s))))))
+                    [(str "  " (render-segments source))]
+                    (for [{:keys [title segments]} shapes]
+                      (str "  " title ": " (render-segments segments)))
+                    (for [{:keys [current? text]} flows]
+                      (if current?
+                        (str esc (colors :yellow) "> " text reset-color)
+                        (str "  " text))))
             rows (reduce + (for [l lines]
                              (max 1 (quot (+ (visible-len l) cols -1) cols))))]
         (doseq [l lines] (print (str l "\r\n")))
@@ -424,7 +415,7 @@
           (cond
             quit? (do (print (str esc "[" rows "A\r" esc "[J")) (flush))
             move (recur (conj (pop stack)
-                              (assoc (peek stack) :i (max 0 (min (dec n) (+ i move)))))
+                              (assoc (peek stack) :i (max 0 (min (dec total) (+ i move)))))
                         rows)
             (and into (= kind :char) (= arg "i"))
             (recur (conj stack {:walk into :i 0}) rows)

@@ -102,3 +102,45 @@
       (finally (Thread/interrupted))))
   (testing "without an interrupt the same calls succeed"
     (is (string? (errors/format-type-error '(inc "a") (type-err '? '(inc "a")))))))
+
+(defn- walk-of [P top]
+  (errors/flow-walk top (type-err P top)))
+
+(deftest segments-test
+  (testing "pieces are cut at the spans, and adjacent pieces of one kind are joined"
+    (is (= [{:text "ab" :marked? false} {:text "cd" :marked? true} {:text "e" :marked? false}]
+           (errors/segments "abcde" [[2 4]]))))
+  (testing "no spans: one unmarked piece; empty text: no pieces"
+    (is (= [{:text "abc" :marked? false}] (errors/segments "abc" [])))
+    (is (= [] (errors/segments "" [[0 0]])))))
+
+(deftest flow-walk-data-test
+  (let [top '((comp (fn [x] x) (fn [x] x)) 1)
+        w (walk-of '(Seq Int) top)]
+    (testing "one step per flow, in flow order"
+      (is (= [[1 2] [3 4] [5 6] [6 7]] (map (fn [s] [(get-in s [:flow :from]) (get-in s [:flow :to])])
+                                            (:steps w)))))
+    (testing "the source is the whole top-level form"
+      (is (= (pr-str top) (:src w))))
+    (testing "the first step's span is the argument 1"
+      (is (= [[(str/index-of (:src w) "1") (inc (str/index-of (:src w) "1"))]]
+             (:spans (first (:steps w))))))
+    (testing "the result step's span is the failing application"
+      (is (= [[0 (count (:src w))]] (:spans (last (:steps w))))))))
+
+(deftest step-frame-test
+  (let [w (walk-of '(Seq Int) '((comp (fn [x] x) (fn [x] x)) 1))
+        marked (fn [segs] (apply str (for [{:keys [text marked?]} segs] (if marked? (str "[" text "]") text))))]
+    (testing "the frame numbers its steps"
+      (is (= [0 4] [(:index (errors/step-frame w 0)) (:count (errors/step-frame w 0))])))
+    (testing "step 1 marks the argument in the source and the atoms of its flow in the shapes"
+      (let [f (errors/step-frame w 0)]
+        (is (= "((comp (fn [x] x) (fn [x] x)) [1])" (marked (:source f))))
+        (is (= ["signature: [[a] :-> c]" "arg 1: [Int]" "expected: (Seq Int)"]
+               (map (fn [{:keys [title segments]}] (str title ": " (marked segments))) (:shapes f))))))
+    (testing "the flows list has each flow once, with only the step's flow current"
+      (let [f (errors/step-frame w 2)]
+        (is (= [false false true false] (map :current? (:flows f))))))
+    (testing "a step's frame does not mark the atoms of other flows"
+      (let [f (errors/step-frame w 2)]
+        (is (= "[a :-> [c]]" (marked (:segments (first (:shapes f))))))))))
