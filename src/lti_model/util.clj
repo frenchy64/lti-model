@@ -390,7 +390,6 @@
      :sym (or original-name sym)
      :type ab}))
 
-
 (defn make-TypeCase [t cases]
   {:pre [(Type? t)
          (vector? cases)
@@ -408,25 +407,12 @@
   {:op :EnclosingFnType
    :i n})
 
-; Opts is a map of configuration and per-call state, threaded explicitly
-; (no dynamic vars). Keys are namespaced to the namespace that owns them:
-;   ::u/enclosing-fn-stack  (Vec T) stack of enclosing function types, for (EnclosingFn i)
-;   ::u/tvar                (Set Sym) type variables in scope
-;   ::u/verbose-types       when true, unparse original names of type variables
-(def default-opts
-  {::enclosing-fn-stack []
-   ::tvar #{}
-   ::verbose-types nil})
-
 (defn resolve-EnclosingFnType [t opts]
   {:pre [(EnclosingFnType? t)]
    :post [(Type? %)]}
-  (let [stack (get opts ::enclosing-fn-stack [])]
-    (assert (< (:i t) (count stack)))
-    (stack (:i t))))
+  (assert (< (:i t) (count (::enclosing-fn-stack opts))))
+  ((::enclosing-fn-stack opts) (:i t)))
 
-; T {Poly* Mu* parse-type} Opts -> T
-; `parse-type` is a callback of the form (fn [t opts] ...)
 (defn parse-type-by [t {:keys [Poly* Mu* parse-type]} opts]
   (let [parse-fn-arity (fn [t opts]
                          {:pre [(vector? t)]}
@@ -446,13 +432,11 @@
                  I (make-I (map #(parse-type % opts) (rest t)))
                  Seq {:op :Seq
                       :type (parse-type (second t) opts)}
-                 All (let [[syms t] (rest t)
-                           opts (update opts ::tvar (fnil into #{}) syms)]
-                       (Poly* syms (parse-type t opts)))
-                 Rec (let [[syms t] (rest t)
-                           _ (assert (= 1 (count syms)))
-                           opts (update opts ::tvar (fnil into #{}) syms)]
-                       (Mu* (first syms) (parse-type t opts)))
+                 All (let [[syms t] (rest t)]
+                       (Poly* syms (parse-type t (update opts ::tvar (fnil into #{}) syms))))
+                 Rec (let [[syms t] (rest t)]
+                       (assert (= 1 (count syms)))
+                       (Mu* (first syms) (parse-type t (update opts ::tvar (fnil into #{}) syms))))
                  TypeCase (let [[t & cases :as args] (rest t)
                                 _ (assert (<= 1 (count args)))
                                 _ (assert (even? (count cases)))]
@@ -472,70 +456,66 @@
       ('#{Str} t) -Str
       ('#{Any} t) -any
       ('#{Nothing} t) -nothing
-      ((every-pred symbol? #(contains? (get opts ::tvar #{}) %)) t) {:op :F :name t}
+      ((every-pred symbol? #(contains? (::tvar opts) %)) t) {:op :F :name t}
       :else (assert false (str "Error parsing type: " t)))))
 
-; T {Poly-frees Poly-body Poly-constraints Poly-bounds Mu-body unparse-type} Opts -> Any
-; `unparse-type` is a callback of the form (fn [t opts] ...)
 (defn unparse-type-by [t {:keys [Poly-frees
                                  Poly-body
                                  Poly-constraints
                                  Poly-bounds
                                  Mu-body
                                  unparse-type]} opts]
-  (let [verbose? (::verbose-types opts)
-        up #(unparse-type % opts)]
-    (case (:op t)
-      ; TODO move out the constraint/bounds logic
-      :Poly (let [gs (Poly-frees t)
-                  body (up (Poly-body t gs))
-                  constraints (mapv (fn [{:keys [lower upper]}]
-                                      [(up lower) :< (up upper)])
-                                    (Poly-constraints t gs))]
-              (list 'All
-                    (into (mapv (fn [v b]
-                                  (let [n ((some-fn #(when-not verbose?
-                                                       (:original-name %))
-                                                    :name) v)]
-                                    (cond
-                                      (and (= -any (:upper b))
-                                           (= -nothing (:lower b)))
-                                      n
-                                      (= -any (:upper b))
-                                      [n :lower (up (:lower b))]
-                                      (= -nothing (:lower b))
-                                      [n :upper (up (:upper b))]
-                                      :else
-                                      [n :lower (up (:lower b)) :upper (up (:upper b))])))
-                                gs (Poly-bounds t gs))
-                          (when (seq constraints)
-                            [:constraints (set constraints)]))
-                    body))
-      :Mu (let [g (Mu-free t)
-                body (up (Mu-body g t))]
-            (list 'Rec [(up g)] body))
-      :F (or (when (not verbose?)
-               (:original-name t))
-             (:name t))
-      :B (:index t)
-      :Union (if (empty? (:types t))
-               'Nothing
-               (list* 'U (mapv up (:types t))))
-      :Intersection (if (empty? (:types t))
-                      'Any
-                      (list* 'I (mapv up (:types t))))
-      :Seq (list 'Seq (up (:type t)))
-      :Base (:name t)
-      :Fn (let [dom (mapv up (:dom t))
-                rng (up (:rng t))]
-            (vec (concat dom [:-> rng])))
-      :IFn (let [methods (mapv up (:methods t))]
-             (if (= 1 (count methods))
-               (first methods)
-               (doall (list* 'IFn methods))))
-      :PApp (list* 'PApp (up (:poly t))
-                   (map up (:args t)))
-      (assert nil (str "Cannot unparse type: " (pr-str t))))))
+  (case (:op t)
+    ; TODO move out the constraint/bounds logic
+    :Poly (let [gs (Poly-frees t)
+                body (unparse-type (Poly-body t gs) opts)
+                constraints (mapv (fn [{:keys [lower upper]}]
+                                    [(unparse-type lower opts) :< (unparse-type upper opts)])
+                                  (Poly-constraints t gs))]
+            (list 'All
+                  (into (mapv (fn [v b]
+                                (let [n ((some-fn #(when-not (::verbose-types opts)
+                                                     (:original-name %))
+                                                  :name) v)]
+                                  (cond
+                                    (and (= -any (:upper b))
+                                         (= -nothing (:lower b)))
+                                    n
+                                    (= -any (:upper b))
+                                    [n :lower (unparse-type (:lower b) opts)]
+                                    (= -nothing (:lower b))
+                                    [n :upper (unparse-type (:upper b) opts)]
+                                    :else 
+                                    [n :lower (unparse-type (:lower b) opts) :upper (unparse-type (:upper b) opts)])))
+                              gs (Poly-bounds t gs))
+                        (when (seq constraints)
+                          [:constraints (set constraints)]))
+                  body))
+    :Mu (let [g (Mu-free t)
+              body (unparse-type (Mu-body g t) opts)]
+          (list 'Rec [(unparse-type g opts)] body))
+    :F (or (when (not (::verbose-types opts))
+             (:original-name t))
+           (:name t))
+    :B (:index t)
+    :Union (if (empty? (:types t))
+             'Nothing
+             (list* 'U (mapv #(unparse-type % opts) (:types t))))
+    :Intersection (if (empty? (:types t))
+                    'Any
+                    (list* 'I (mapv #(unparse-type % opts) (:types t))))
+    :Seq (list 'Seq (unparse-type (:type t) opts))
+    :Base (:name t)
+    :Fn (let [dom (mapv #(unparse-type % opts) (:dom t))
+              rng (unparse-type (:rng t) opts)]
+          (vec (concat dom [:-> rng])))
+    :IFn (let [methods (mapv #(unparse-type % opts) (:methods t))]
+           (if (= 1 (count methods))
+             (first methods)
+             (doall (list* 'IFn methods))))
+    :PApp (list* 'PApp (unparse-type (:poly t) opts)
+                 (map #(unparse-type % opts) (:args t)))
+    (assert nil (str "Cannot unparse type: " (pr-str t)))))
 
 (defn variance? [v]
   (contains? #{:covariant :contravariant :invariant} v))

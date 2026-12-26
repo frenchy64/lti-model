@@ -6,14 +6,14 @@
             [lti-model.internal :as in]
             [lti-model.util :as u]))
 
-(defmacro prs [s] `(parse-type '~s))
+(defmacro prs [s] `(parse-type '~s default-opts))
 
 (defmacro tc [P e]
-  `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e))))
+  `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e default-opts)) default-opts))
 
-; like tc/tc-err, but with an opts map overriding lti-model.core/default-opts
+; like tc/tc-err, but with an opts map overriding default-opts
 (defmacro tc-with [opts P e]
-  `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e ~opts))))
+  `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e (merge default-opts ~opts))) default-opts))
 
 (defmacro tc-err-with [opts P e]
   `(u/handle-type-error (fn [^Exception e#]
@@ -23,7 +23,7 @@
          false)))
 
 (defmacro tc-exp [P e]
-  `(u/ret-e (check-form (prs ~P) {} '~e)))
+  `(u/ret-e (check-form (prs ~P) {} '~e default-opts)))
 
 (defmacro tc-err [P e]
   `(u/handle-type-error (fn [^Exception e#]
@@ -46,9 +46,9 @@
 (defmacro tc+elab [P e]
   `(let [e# '~e
          P# '~P
-         r-ex# (check-form (parse-type P#) {} e#)
+         r-ex# (check-form (parse-type P# default-opts) {} e# default-opts)
          e-val# (eval-form e#)
-         r-in# (in/check-form {} (u/ret-e r-ex#))
+         r-in# (in/check-form {} (u/ret-e r-ex#) {})
          i-val# (in/eval-form (u/ret-e r-ex#))]
      (assert (compatible? e-val# i-val#)
              (str "Not compatible results: "
@@ -56,8 +56,8 @@
      (u/ret-e r-ex#)))
 
 (defmacro sub? [s t]
-  `(subtype? (parse-type '~s)
-             (parse-type (quote ~t)) default-opts))
+  `(subtype? (parse-type '~s default-opts)
+             (parse-type '~t default-opts) default-opts))
 
 (defn pprint' [e]
   (binding [*print-length* nil
@@ -77,11 +77,11 @@
 
 (deftest Mu-test
   (is (= '(Rec [x] [x :-> x])
-         (unparse-type (parse-type '(Rec [x] [x :-> x])))))
+         (unparse-type (parse-type '(Rec [x] [x :-> x]) default-opts) default-opts)))
   ;infinite
-  (is (u/throws-type-error? (parse-type '(Rec [x] x))))
-  (is (= (parse-type '[(Rec [x] [x :-> x]) :-> (Rec [x] [x :-> x])])
-         (unfold (parse-type '(Rec [x] [x :-> x]))))))
+  (is (u/throws-type-error? (parse-type '(Rec [x] x) default-opts)))
+  (is (= (parse-type '[(Rec [x] [x :-> x]) :-> (Rec [x] [x :-> x])] default-opts)
+         (unfold (parse-type '(Rec [x] [x :-> x]) default-opts)))))
 
 (deftest subtype-test
   (is (not (sub? [:-> Any] [:-> Nothing]))))
@@ -736,7 +736,6 @@
   ;hit global checking limit
   (is
     (identity
-
      (tc-err-with {::lti/reduction-limit nil ::lti/global-reduction-limit 1000} ?
          (let [pair (fn [x y]
                       (fn [z]
