@@ -11,13 +11,17 @@
      Up / Down       history
      Alt-<letter>    insert a template form, the cursor lands on the `|` slot (see :shortcuts)
 
-   Commands (typed alone on a line): :help :shortcuts :types :elab :step :quit
+   Commands (typed alone on a line): :help :shortcuts :types :elab :step :reload :quit
+
+   :reload quits; script/lti-repl then starts the REPL again straight away, so
+   changes to the REPL's own code take effect.
 
    After a type error with a data flow, :step walks through the flows. Each step
    highlights in the source the subforms it concerns; Right/Enter/n go on, Left/p
    go back, q leaves.
 
-   Start it with `bb lti-repl` from the repo root (or script/lti-repl)."
+   Start it with script/lti-repl from the repo root. (`bb lti-repl` alone exits
+   with status 75 on :reload instead of restarting.)"
   (:require [clojure.string :as str]
             [lti-model.repl.help :as help]
             [lti-model.repl.history :as history]
@@ -51,7 +55,8 @@
     :continue))
 
 (defn -main
-  "Runs the REPL on the terminal until the user quits."
+  "Runs the REPL on the terminal until the user quits. Returns :reload if the user
+   asked to restart it, else nil."
   [& _args]
   (let [q (keys/start-reader!)
         saved (term/enter-raw!)]
@@ -65,6 +70,8 @@
             (str/blank? text) (recur history)
 
             (= ":quit" (str/trim text)) nil
+
+            (= ":reload" (str/trim text)) :reload
 
             :else
             (let [new? (not= text (peek history))]

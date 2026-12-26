@@ -3,9 +3,14 @@
 # Usage: script/lti-repl
 # Type :help inside the REPL for the language summary and key shortcuts.
 # The implementation is lti-model.repl (src/lti_model/repl/); the bb.edn task
-# lti-repl starts it.
-set -euo pipefail
+# lti-repl starts it. Typing :reload makes the task exit with status 75, and
+# this script then starts it again, so code changes take effect.
+set -uo pipefail
 
 cd "$(dirname "$0")/.."
 
-exec bb lti-repl "$@"
+while true; do
+  status=0
+  bb lti-repl "$@" || status=$?
+  [ "$status" -eq 75 ] || exit "$status"
+done

@@ -105,7 +105,7 @@
               {:from 3 :from-name "b" :to 4 :to-name "b" :label "b"}
               {:from 5 :from-name "c" :to 6 :to-name "c" :label "c"}
               {:from 6 :from-name "c" :to 7 :to-name "Int" :label "result"}]
-             (:flows d))))
+             (map #(dissoc % :dir) (:flows d)))))
     (testing "bounds: a is Int, c is at most Int, b is unconstrained"
       (is (= [{:var "a" :lower ["Int"] :upper []}
               {:var "b" :lower [] :upper []}

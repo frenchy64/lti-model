@@ -144,3 +144,11 @@
     (testing "a step's frame does not mark the atoms of other flows"
       (let [f (errors/step-frame w 2)]
         (is (= "[a :-> [c]]" (marked (:segments (first (:shapes f))))))))))
+
+(deftest variable-step-marks-input-occurrence-test
+  (testing "a variable's flow highlights its input occurrence in the signature, not its output"
+    (let [w (walk-of '? '(ann (id 1) Str))
+          sig (fn [i] (apply str (for [{:keys [text marked?]} (:segments (first (:shapes (errors/step-frame w i))))]
+                                   (if marked? (str "[" text "]") text))))]
+      (is (= "[[a] :-> a]" (sig 0)))
+      (is (= "[a :-> [a]]" (sig 1))))))

@@ -141,13 +141,21 @@
    A segment is as returned by segments."
   [{:keys [src shapes steps]} i]
   (let [{:keys [flow spans]} (nth steps i)
-        active #{(:from flow) (:to flow)}]
+        active #{(:from flow) (:to flow)}
+        ; a variable's flow starts at its input occurrence, so its output occurrence in the
+        ; signature is not highlighted until a later flow reaches it
+        var-flow? (= :tvar (:dir flow))]
     {:index i
      :count (count steps)
      :source (segments src spans)
-     :shapes (vec (for [{:keys [title text marks]} shapes]
+     :shapes (vec (for [{:keys [title role text marks]} shapes
+                        :let [act (filter #(active (:num %)) marks)
+                              ; the input occurrence is in this shape: the output is left out
+                              out-left-out? (and var-flow? (= :signature role)
+                                                 (some #(= :- (:pol %)) act))]]
                     {:title title
-                     :segments (segments text (for [m marks :when (active (:num m))]
+                     :segments (segments text (for [m act
+                                                    :when (not (and out-left-out? (= :+ (:pol m))))]
                                                 [(:start m) (:end m)]))}))
      :flows (vec (for [[j s] (map-indexed vector steps)]
                    {:current? (= j i) :text (flow/flow-line (:flow s))}))}))

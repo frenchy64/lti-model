@@ -169,7 +169,8 @@
               (let [start (count text)
                     end (+ start (count (:atom it)))]
                 (assoc acc :text (str text (:atom it))
-                           :marks (conj marks {:start start :end end :num (num it)})))))
+                           :marks (conj marks {:start start :end end :num (num it)
+                                               :pol (:pol it)})))))
           {:title title :text "" :marks []}
           its))
 
@@ -180,7 +181,7 @@
      :signature  {:text :cols :pols}  the signature, with + / - marks
      :atoms      [{:role :name :pol :num}]  each atom with its flow number
      :columns    [{:title :text :cols :pols}]  the numbered instance, args, expected
-     :flows      [{:from :from-name :to :to-name :label}]  in flow order
+     :flows      [{:from :from-name :to :to-name :label :dir}]  in flow order
      :unaligned  [string]  shapes that could not be paired
      :bounds     [{:var :lower :upper}]
    or nil if fn-type is not a polymorphic function taking as many arguments as given.
@@ -324,20 +325,21 @@
                   flows (vec (for [e (sort-by (juxt #(num-of (:from %)) #(num-of (:to %))) edges)]
                                {:from (num-of (:from e)) :from-name (name-of (:from e))
                                 :to (num-of (:to e)) :to-name (name-of (:to e))
-                                :label (:label e)}))
+                                :label (:label e) :dir (:dir e)}))
                   unaligned (vec (when (some #(not= (count (dom-atoms %)) (count (arg-atoms %)))
                                              (range (count dom)))
                                    ["some argument shapes differ from their parameters: flow not traced"]))
                   bounds (vec (for [v binders]
                                 {:var v :lower (vec (lower-of v)) :upper (vec (upper-of v))}))
                   shapes (vec (concat
-                                [(shape "signature"
-                                        (vec (concat ["["]
-                                                     (join-parts (concat (butlast sig-parts)
-                                                                         [[":->"]]
-                                                                         [(last sig-parts)]))
-                                                     ["]"]))
-                                        num)]
+                                [(assoc (shape "signature"
+                                               (vec (concat ["["]
+                                                            (join-parts (concat (butlast sig-parts)
+                                                                                [[":->"]]
+                                                                                [(last sig-parts)]))
+                                                            ["]"]))
+                                               num)
+                                        :role :signature)]
                                 (map-indexed (fn [i p] (shape (str "arg " (inc i)) p num))
                                              arg-parts)
                                 (when expected

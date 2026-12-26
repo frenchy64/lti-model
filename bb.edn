@@ -2,5 +2,7 @@
  :tasks
  {;; The interactive REPL for the external language (see script/lti-repl).
   ;; Named lti-repl, not repl: `bb repl` is babashka's own nREPL client.
+  ;; Exits with status 75 when the user types :reload; script/lti-repl starts it again.
   lti-repl {:requires ([lti-model.repl])
-            :task (lti-model.repl/-main)}}}
+            :task (when (= :reload (lti-model.repl/-main))
+                    (System/exit 75))}}}

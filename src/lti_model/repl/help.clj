@@ -23,7 +23,7 @@
      "(U A B) unions, (I A B) intersections, (All [a] T) polymorphism, (Rec [a] T)",
      "recursion. In an (ann e T), ? means \"infer this part\".",
      "",
-     "Commands: :help  :shortcuts  :types  :elab [on|off]  :step  :quit",
+     "Commands: :help  :shortcuts  :types  :elab [on|off]  :step  :reload  :quit",
      "Ctrl-C interrupts type checking or evaluation. Ctrl-D quits on an empty line.",
      "Up/Down recall earlier forms. Enter adds a line while a form is unfinished."]))
 
