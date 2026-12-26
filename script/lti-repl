@@ -2,8 +2,10 @@
 # Interactive REPL for the external language, under babashka (no JVM).
 # Usage: script/lti-repl
 # Type :help inside the REPL for the language summary and key shortcuts.
+# The implementation is lti-model.repl (src/lti_model/repl/); the bb.edn task
+# lti-repl starts it.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-exec bb --classpath src script/lti_repl.clj "$@"
+exec bb lti-repl "$@"

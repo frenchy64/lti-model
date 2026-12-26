@@ -1,0 +1,6 @@
+{:paths ["src"]
+ :tasks
+ {;; The interactive REPL for the external language (see script/lti-repl).
+  ;; Named lti-repl, not repl: `bb repl` is babashka's own nREPL client.
+  lti-repl {:requires ([lti-model.repl])
+            :task (lti-model.repl/-main)}}}

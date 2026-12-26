@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run the test suite under babashka, without starting a JVM.
-# Usage: script/test-bb [test-ns ...]   (defaults to all test namespaces under test/)
+# Usage: script/test-bb [test-ns ...]
+#   Defaults to every *_test.clj under test/, at any depth (so test/lti_model/repl/*
+#   are included). Give namespaces to run only those, e.g. lti-model.repl.editor-test.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
