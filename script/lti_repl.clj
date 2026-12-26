@@ -16,6 +16,7 @@
 (ns lti-repl
   (:require [clojure.string :as str]
             [clojure.java.shell :refer [sh]]
+            [clojure.pprint :refer [pprint]]
             [lti-model.core :as lti]
             [lti-model.util :as u])
   (:import [java.util.concurrent LinkedBlockingQueue TimeUnit]
@@ -133,6 +134,11 @@
       (= b 1) [:home]
       (= b 5) [:end]
       (= b 21) [:kill-to-start]
+      (= b 2) [:left]                 ; C-b
+      (= b 6) [:right]                ; C-f
+      (= b 23) [:kill-word-back]      ; C-w
+      (= b 16) [:up]                  ; C-p
+      (= b 14) [:down]                ; C-n
       (< b 32) [:ignore]
       :else [:char (read-utf8 q b)])))
 
@@ -188,6 +194,23 @@
   (if (zero? cur)
     st
     (assoc st :buf (str (subs buf 0 (dec cur)) (subs buf cur)) :cur (dec cur))))
+
+(defn- word-char? [c]
+  (Character/isLetterOrDigit (char c)))
+
+(defn kill-word-back
+  "Deletes backward to the start of the previous word, as Emacs does: skip
+   non-word characters, then the word itself. A word is a run of letters and digits."
+  [{:keys [buf cur] :as st}]
+  (let [start (loop [i cur]
+                (cond
+                  (zero? i) 0
+                  (word-char? (nth buf (dec i))) (loop [j i]
+                                                   (if (and (pos? j) (word-char? (nth buf (dec j))))
+                                                     (recur (dec j))
+                                                     j))
+                  :else (recur (dec i))))]
+    (assoc st :buf (str (subs buf 0 start) (subs buf cur)) :cur start)))
 
 (defn delete-at [{:keys [buf cur] :as st}]
   (if (>= cur (count buf))
@@ -248,7 +271,7 @@
             (lti/check-form (lti/parse-type '? type-opts) {} form type-opts))
         t (lti/unparse-type (u/ret-t r) type-opts)
         v (lti/eval-form form)]
-    {:type (pr-str t) :value v}))
+    {:type (pr-str t) :elab (u/ret-e r) :value v}))
 
 (defn run-interruptibly
   "Runs check-and-eval on its own thread, so Ctrl-C (byte 3 on q) can interrupt
@@ -276,12 +299,17 @@
             :else (swap! pending conj k))
           (recur))))))
 
-(defn show-result! [{:keys [type value error interrupted]}]
+(def show-elab? (atom false))
+
+(defn show-result! [{:keys [type elab value error interrupted]}]
   (cond
     interrupted (println (str esc (colors :yellow) "Interrupted." reset-color))
     error (doseq [l (str/split-lines error)]
             (println (str esc (colors :red) "  " l reset-color)))
     :else (do (println (str esc (colors :cyan) "  : " type reset-color))
+              (when @show-elab?
+                (doseq [l (str/split-lines (str/trimr (with-out-str (pprint elab))))]
+                  (println (str esc (colors :dim) "  elab: " l reset-color))))
               (println (str esc (colors :green) "  => "
                             (if (and (ifn? value) (not (coll? value)))
                               "#<function>"
@@ -324,7 +352,7 @@
      "(U A B) unions, (I A B) intersections, (All [a] T) polymorphism, (Rec [a] T)",
      "recursion. In an (ann e T), ? means \"infer this part\".",
      "",
-     "Commands: :help  :shortcuts  :types  :quit",
+     "Commands: :help  :shortcuts  :types  :elab [on|off]  :quit",
      "Ctrl-C interrupts type checking or evaluation. Ctrl-D quits on an empty line.",
      "Up/Down recall earlier forms. Enter adds a line while a form is unfinished."]))
 
@@ -397,6 +425,8 @@
           :home (do (swap! st assoc :cur 0) (render! st) (recur hpos saved))
           :end (do (swap! st assoc :cur (count buf)) (render! st) (recur hpos saved))
 
+          :kill-word-back (do (swap! st kill-word-back) (render! st) (recur nil saved))
+
           :kill-to-start (do (swap! st (fn [s] (assoc s :buf (subs buf cur) :cur 0)))
                              (render! st) (recur nil saved))
 
@@ -425,13 +455,22 @@
 (defn print-help! []
   (print-line! welcome))
 
+(defn elab-status [] (str "Elaboration display " (if @show-elab? "on" "off") "."))
+
 (defn run-command! [cmd]
-  (case (str/trim cmd)
-    (":help" ":h") (print-help!)
-    ":shortcuts" (print-line! (shortcuts-text))
-    ":types" (print-line! (types-text))
-    (print-line! (str "Unknown command " cmd ". Try :help.")))
-  :continue)
+  (let [[name arg] (str/split (str/trim cmd) #"\s+" 2)]
+    (case name
+      (":help" ":h") (print-help!)
+      ":shortcuts" (print-line! (shortcuts-text))
+      ":types" (print-line! (types-text))
+      ":elab" (do (case arg
+                    nil (swap! show-elab? not)
+                    "on" (reset! show-elab? true)
+                    "off" (reset! show-elab? false)
+                    (print-line! "Usage: :elab [on|off]"))
+                  (print-line! (elab-status)))
+      (print-line! (str "Unknown command " cmd ". Try :help.")))
+    :continue))
 
 (defn -main []
   (let [q (start-reader!)
