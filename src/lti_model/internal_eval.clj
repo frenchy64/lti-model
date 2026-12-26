@@ -1,13 +1,15 @@
 ; dummy namespace to evaluate internal language forms in
 (ns lti-model.internal-eval
   (:refer-clojure :only [fn + +' inc inc' comp every-pred
-                         map partial reduce]))
+                         map partial reduce])
+  (:require [lti-model.util :as u]))
 
-(clojure.core/defmacro ann [e t] e)
-(def app #(clojure.core/apply %1 [%2]))
+; Each op polls for thread interrupts, so an evaluation can be cancelled.
+(clojure.core/defmacro ann [e t] `(do (u/check-interrupt!) ~e))
+(def app (fn [f x] (u/check-interrupt!) (clojure.core/apply f [x])))
 (def appid app)
-(def app0 #(%))
-(def app2 #(clojure.core/apply %1 [%2 %3]))
-(def id clojure.core/identity)
-(def mapT #(map %))
-(def intoT #(clojure.core/into %1 %2 %3))
+(def app0 (fn [f] (u/check-interrupt!) (f)))
+(def app2 (fn [f x y] (u/check-interrupt!) (clojure.core/apply f [x y])))
+(def id (fn [x] (u/check-interrupt!) (clojure.core/identity x)))
+(def mapT (fn [f] (u/check-interrupt!) (map f)))
+(def intoT (fn [to xform from] (u/check-interrupt!) (clojure.core/into to xform from)))

@@ -20,6 +20,7 @@ If the running REPL was started without the profile, `./scratchpad` is not on it
 - Avoid global side effects that change the semantics of normal unit tests: do not redefine checker behaviour, install extensions, or change global state that other namespaces rely on. Tests run in the same JVM as the REPL.
 - Registering your own extensions under your own keywords or namespace is fine, for example a `defuspecial` for a function in your scratch namespace.
 - Remove what you added when you are done, with `remove-ns`, and delete the files you no longer need.
+- Long-running experiments can be cancelled with a thread interrupt. The type checker polls for interrupts (`lti-model.util/check-interrupt!`) at its main entry points, so interrupting the evaluating thread stops the check with an `InterruptedException`. When an experiment runs away or is no longer needed, interrupt its thread rather than killing the REPL. Use `(.interrupt thread)` on the thread running the evaluation, and clean up with `remove-ns` as above.
 
 Things to know when using it:
 
