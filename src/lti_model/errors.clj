@@ -261,41 +261,158 @@
          (apply str (repeat (- e s) \^))
          " [" n "]")))
 
+(defn- closure-type?
+  "Whether the unparsed type t is a symbolic closure, (Closure env expr)."
+  [t]
+  (and (seq? t) (= 'Closure (first t))))
+
+(defn- fn-type?
+  "Whether the unparsed type t is a function type such as [Int :-> Int]."
+  [t]
+  (boolean (and (vector? t) (some #{:->} t))))
+
+(defn- param-type
+  "The unparsed type of parameter i of the unparsed function type fn-type, or nil."
+  [fn-type i]
+  (let [body (if (and (seq? fn-type) (= 'All (first fn-type))) (nth fn-type 2) fn-type)]
+    (when (and (vector? body) (some #{:->} body))
+      (nth (vec (take-while #(not= :-> %) body)) i nil))))
+
+(defn- literal-type
+  "The name of the type of a literal value (Int or Str), or nil for other forms."
+  [v]
+  (cond (integer? v) "Int" (string? v) "Str" :else nil))
+
+(defn- param-name?
+  "Whether the symbol s is the parameter of some lambda in top."
+  [top s]
+  (boolean (some (fn [f] (and (seq? f) (= 'fn (first f)) (vector? (second f))
+                              (some #{s} (second f))))
+                 (tree-seq seq? seq top))))
+
+(defn- fn-source
+  "The name of the function that the parameter `sym` receives at loc, following lambda
+   applications and vector literals of named functions, or nil."
+  [top sym loc]
+  (if-let [o (origin-chain top sym loc)]
+    (let [a (:arg o)] (when (and (symbol? a) (not (param-name? top a))) a))
+    (first (for [{:keys [form]} (scoped-forms top)
+                 :when (seq? form)
+                 :let [args (rest form)
+                       lams (filter #(and (seq? %) (= 'fn (first %)) (vector? (second %))
+                                          (some #{sym} (second %))
+                                          (some (fn [b] (contains-form? b loc)) (drop 2 %)))
+                                    args)]
+                 :when (seq lams)
+                 v (filter vector? args)
+                 item v
+                 :let [s (when (symbol? item)
+                           (if (param-name? top item)
+                             (fn-source top item form)
+                             item))]
+                 :when s]
+             s))))
+
+(defn- value-source
+  "The literal value that the parameter `sym` takes at loc, following direct lambda
+   applications, and vector literals passed to a lambda (through its parameters, as in
+   (map (fn [x] ...) [\"a\"])). Returns {:arg literal} or nil. A literal whose type is
+   `expected` is not the source of a mismatch, so it is skipped."
+  [top sym loc expected]
+  (if-let [o (origin-chain top sym loc)]
+    (let [a (:arg o)] (when (and (not (symbol? a)) (literal-type a)) {:arg a}))
+    (first (for [{:keys [form]} (scoped-forms top)
+                 :when (seq? form)
+                 :let [args (rest form)
+                       lams (filter #(and (seq? %) (= 'fn (first %)) (vector? (second %))
+                                          (some #{sym} (second %))
+                                          (some (fn [b] (contains-form? b loc)) (drop 2 %)))
+                                    args)]
+                 :when (seq lams)
+                 v (filter vector? args)
+                 item v
+                 :let [r (cond
+                           (and (symbol? item) (param-name? top item))
+                           (value-source top item form expected)
+
+                           (and (literal-type item) (not= (literal-type item) (str expected)))
+                           {:arg item})]
+                 :when r]
+             r))))
+
 (defn- application-report
-  "Lines saying what was passed to what in a failed application: the source with a
-   numbered caret line under each form it mentions, then one numbered sentence per form.
-   Returns nil unless the failure is an application with arguments."
+  "The report for a failed call: the function and the argument that do not fit are
+   highlighted as [1] and [2], and one sentence describes the call. Returns nil unless
+   the failure is a call with arguments."
   [top loc data]
   (let [{::u/keys [function arguments]} data]
     (when (and function (seq? loc) (seq arguments))
       (let [src (pr-str top)
             head (first loc)
-            numbered (vec (map-indexed
-                            (fn [k [i [af aT]]]
-                              (let [origin (when (symbol? af) (origin-chain top af loc))]
-                                {:n (inc k) :i i :af af :aT aT
-                                 :form (if origin (:arg origin) af)
-                                 :path (:path origin)
-                                 :origin? (boolean origin)}))
-                            (map-indexed vector arguments)))
-            loc-n (inc (count numbered))
-            prose (concat
-                    (for [{:keys [n form af aT i path origin?]} numbered]
-                      (if origin?
-                        (str "[" n "] " (pr-str form) " is passed to a function as "
-                             (str/join ", then as " (reverse path))
-                             ", which has type " aT ".")
-                        (str "[" n "] " (pr-str af) " is passed to " (pr-str head)
-                             " as argument " (inc i) ", which has type " aT ".")))
-                    [(str "[" loc-n "] " (pr-str loc) " applies " (pr-str head)
-                          " (of type " (str function) ") to "
-                          (str/join ", " (map pr-str (rest loc))) ".")])
-            marks (concat (for [{:keys [n form]} numbered] {:form form :n n})
-                          [{:form loc :n loc-n}])]
+            indexed (map-indexed vector arguments)
+            ; a closure's type is symbolic and fits any shape, so it is blamed only when
+            ; every argument is a closure
+            blamed (let [non-closure (remove #(closure-type? (second (second %))) indexed)]
+                     (if (seq non-closure) non-closure indexed))
+            fn-entry? (fn [e] (fn-type? (second (second e))))
+            fn-arg (first (filter fn-entry? blamed))
+            a-entry (or (first (remove fn-entry? blamed)) (first blamed))
+            ; the function is the function argument when there is one, else the call's head
+            ; (app f x ...) applies f to x ..., so it is shown as that call
+            app-call? (and (seq? loc) (= 'app (first loc)) (symbol? (second loc)))
+            call-args (if app-call? (drop 2 loc) (rest loc))
+            [f0 f0-param] (if (and fn-arg (not (fn-entry? a-entry)))
+                            [(first (second fn-arg)) (param-type (second (second fn-arg)) 0)]
+                            [(if app-call? (second loc) head) (param-type function (first a-entry))])
+            ; a parameter in function position is shown as the function it receives, when known
+            resolved (when (and (symbol? f0) (param-name? top f0))
+                       (fn-source top f0 loc))
+            f-form (or resolved f0)
+            f-param f0-param
+            display-loc (if resolved (apply list f-form call-args) loc)
+            [a-form a-type] (second a-entry)
+            ; where the argument's value comes from: a literal element of a collection that
+            ; reaches the function through the parameters in scope
+            ; where the argument's value comes from: a literal that reaches the argument
+            ; through the parameters in scope
+            source (when (and f-param (not (fn-entry? a-entry)))
+                     (first (keep #(when (symbol? %) (value-source top % loc f-param))
+                                  (if (vector? a-form) a-form [a-form]))))
+            src-val (:arg source)
+            lit (when source (literal-type src-val))
+            traced? (boolean lit)
+            single? (symbol? a-form)
+            seq-type? (and (seq? a-type) (= 'Seq (first a-type)))
+            a-text (if seq-type?
+                     (str "the elements of " (pr-str a-form) " have type " (pr-str (second a-type)))
+                     (str (pr-str a-form) " has type " (pr-str a-type)))
+            a-show (if traced? src-val a-form)
+            ; the call with the traced value in place of the parameter: (inc "a")
+            shown (if (and traced? single?)
+                    (apply list f-form (map #(if (= % a-form) src-val %) call-args))
+                    display-loc)
+            ; the last occurrence: a form that is also a lambda's parameter occurs first there
+            marks [{:form f-form :n 1 :span (last-span src f-form)}
+                   {:form a-show :n 2 :span (last-span src a-show)}]
+            sentence (cond
+                       (and traced? single?)
+                       (str "  " (pr-str shown) " passes [2] " (pr-str src-val) " to [1] " (pr-str f-form)
+                            ", which expects " (pr-str f-param)
+                            ", but " (pr-str src-val) " has type " lit ".")
+
+                       traced?
+                       (str "  [2] " (pr-str src-val) " reaches [1] " (pr-str f-form)
+                            ", which expects " (pr-str f-param)
+                            ", but " (pr-str src-val) " has type " lit ".")
+
+                       :else
+                       (str "  " (pr-str display-loc) " passes [2] " (pr-str a-form) " to [1] " (pr-str f-form)
+                            ", which expects " (if f-param (pr-str f-param) "its parameter type")
+                            ", but " a-text "."))]
         (concat [(str "  " src)]
                 (mark-lines src marks)
                 [""]
-                (map #(str "  " %) prose))))))
+                [sentence])))))
 
 (defn- annotation-type
   "The type T of the outermost (ann e T) whose e contains loc, or nil."

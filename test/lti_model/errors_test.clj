@@ -61,41 +61,35 @@
       (is (= "Something odd" (first (str/split-lines (errors/format-type-error '(foo) ex))))))))
 
 (deftest report-source-test
-  (testing "caret underlines the failing application"
-    (let [lines (str/split-lines (error-report '? '(inc "a")))]
-      (is (some #{"  (inc \"a\")"} lines))
-      (is (= "  ^^^^^^^^^ [2]"
-             (first (filter #(str/ends-with? % "[2]") (str/split-lines (error-report '? '(inc "a")))))))))
-  (testing "caret under a symbol matches a whole token only"
-    ; `x` also occurs as the parameter in `(ann (fn [x] x) ...)`, at index 9, so the
-    ; caret for the mismatched body `x` (index 13) must not land on the parameter.
-    (let [r (error-report '[Int :-> Int] '(ann (fn [x] x) [Str :-> Int]))
-          line (first (filter #(str/ends-with? % "[2]") (str/split-lines r)))]
-      (is (= (str "  " (str/join (repeat 13 \space)) "^ [2]") line)))))
+  (testing "the function and the argument are highlighted as [1] and [2], and the call is described"
+    (let [top '(inc "a")
+          r (error-report '? top)
+          src (pr-str top)
+          caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) (str/split-lines r))))]
+      (is (= (+ 2 (str/index-of src "inc")) (str/index-of (caret 1) "^")))
+      (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of (caret 2) "^")))
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))))
 
 (deftest report-labels-test
-  (let [r (error-report '? '(app (fn [x] (inc x)) "a"))]
-    (testing "the argument and the failing application each get a numbered caret line"
-      (is (str/includes? r "^^^ [1]"))
-      (is (str/includes? r "^^^^^^^ [2]")))
-    (testing "the prose says what was passed to what, by number"
-      (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
-      (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))))
+  (let [top '(app (fn [x] (inc x)) "a")
+        r (error-report '? top)]
+    (testing "\"a\" is labelled, and the sentence connects it to inc"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))
+    (testing "the function and the value are highlighted"
+      (let [caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) (str/split-lines r))))]
+        (is (= (+ 2 (str/index-of (pr-str top) "inc")) (str/index-of (caret 1) "^")))
+        (is (= (+ 2 (str/index-of (pr-str top) "\"a\"")) (str/index-of (caret 2) "^")))))))
 
 (deftest report-two-level-lambdas-test
-  (testing "an argument passed through two lambdas is traced back to the value at the outside"
+  (testing "the inner call is described, with the function and the argument it receives"
     (let [top '(app (fn [x] (app (fn [y] (inc y)) x)) "a")
-          r (error-report '? top)]
-      (is (str/includes? r "[1] \"a\" is passed to a function as x, then as y, which has type Str."))
-      (is (str/includes? r "[2] (inc y) applies inc (of type [Int :-> Int]) to y."))
-      (testing "the caret for \"a\" is under the value, not under the parameter"
-        (let [src (pr-str top)
-              caret (first (filter #(str/ends-with? % "[1]") (str/split-lines r)))]
-          (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of caret "^")))))))
-  (testing "an argument computed inside the outer lambda is labelled as that application"
+          r (error-report '? top)
+          caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) (str/split-lines r))))]
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str."))
+      (is (= (+ 2 (str/index-of (pr-str top) "\"a\"")) (str/index-of (caret 2) "^")))))
+  (testing "an argument computed inside the outer lambda is traced the same way"
     (let [r (error-report '? '(app (fn [x] (app (fn [y] (inc y)) (inc x))) "a"))]
-      (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
-      (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))))
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))))
 
 (deftest report-latest-repl-interaction-test
   ; (app (fn [x] (app inc x)) "a"): inc is passed to app, and "a" reaches it through x
@@ -103,15 +97,12 @@
         r (error-report '? top)
         lines (str/split-lines r)
         src (pr-str top)]
-    (testing "the report labels inc, \"a\" and the inner application, in that order"
-      (is (str/includes? r "[1] inc is passed to app as argument 1, which has type [Int :-> Int]."))
-      (is (str/includes? r "[2] \"a\" is passed to a function as x, which has type Str."))
-      (is (str/includes? r "[3] (app inc x) applies app (of type (All [a b] [[a :-> b] a :-> b])) to inc, x.")))
-    (testing "each label has a caret line under its form"
+    (testing "the inner application is described, with inc as the function"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))
+    (testing "the function and the value each have a caret line"
       (let [caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) lines)))]
         (is (= (+ 2 (str/index-of src "inc")) (str/index-of (caret 1) "^")))
-        (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of (caret 2) "^")))
-        (is (= (+ 2 (str/index-of src "(app inc x)")) (str/index-of (caret 3) "^")))))
+        (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of (caret 2) "^")))))
     (testing "the diagram names the three arguments and the flows from \"a\" to the parameter"
       (is (str/includes? r "1 Str          -> 2 a            a"))
       (is (str/includes? r "2 a            -> 3 Int          arg 1")))
@@ -148,14 +139,9 @@
 (deftest report-let-bound-lambda-test
   ; (let [f (fn [x] (inc x))] (f "a")): "a" reaches inc through the call to f
   (let [top '(let [f (fn [x] (inc x))] (f "a"))
-        r (error-report '? top)
-        src (pr-str top)]
-    (testing "the argument is labelled as the value passed to the let-bound function"
-      (is (str/includes? r "[1] \"a\" is passed to a function as x, which has type Str."))
-      (is (str/includes? r "[2] (inc x) applies inc (of type [Int :-> Int]) to x.")))
-    (testing "the caret for \"a\" is under the value at the call, not under the parameter"
-      (let [caret (first (filter #(str/ends-with? % "[1]") (str/split-lines r)))]
-        (is (= (+ 2 (str/last-index-of src "\"a\"")) (str/index-of caret "^")))))))
+        r (error-report '? top)]
+    (testing "the call inside the lambda is described, with the argument it receives"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))))
 
 (deftest report-invoke-non-function-test
   (testing "calling a let-bound non-function labels the binding and the call"
@@ -175,6 +161,65 @@
       (is (str/starts-with? r "Cannot invoke Int"))
       (is (not (str/includes? r "[1] 1 is bound to f")))
       (is (not (str/includes? r "[2] (f \"a\")"))))))
+
+(deftest report-closure-argument-not-blamed-test
+  ; (map (fn [x] y) 1): the lambda is symbolic and fits any shape, so the 1 is what fails
+  (let [top '(map (fn [x] y) 1)
+        r (error-report '? top)]
+    (testing "the bad argument is described against the parameter type it does not fit"
+      (is (str/includes? r "(map (fn [x] y) 1) passes [2] 1 to [1] map, which expects (Seq a), but 1 has type Int.")))
+    (testing "the closure is not highlighted or named as a cause"
+      (is (not (str/includes? r "[1] (fn")))
+      (is (not (str/includes? r "(fn [x] y) passes"))))
+    (testing "the closure is still listed among the arguments, for reference"
+      (is (str/includes? r "(fn [x] y) : (Closure {} (fn [x] y))")))))
+
+(deftest report-collection-element-source-test
+  ; (map (fn [x] (inc x)) [1 "a"]): the call inside the lambda is the one that fails
+  (let [top '(map (fn [x] (inc x)) [1 "a"])
+        r (error-report '? top)]
+    (testing "the call inside the lambda is described, not the outer map"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))))
+
+(deftest report-nested-map-source-test
+  ; (map (fn [x] (map inc [x])) [1 "a"]): the inner call fails, and [x] is its argument
+  (let [top '(map (fn [x] (map inc [x])) [1 "a"])
+        r (error-report '? top)
+        src (pr-str top)
+        caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) (str/split-lines r))))]
+    (testing "\"a\" is labelled, and the sentence connects it to inc in the inner call"
+      (is (str/includes? r "[2] \"a\" reaches [1] inc, which expects Int, but \"a\" has type Str.")))
+    (testing "inc and the source \"a\" are highlighted"
+      (is (= (+ 2 (str/index-of src "inc")) (str/index-of (caret 1) "^")))
+      (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of (caret 2) "^"))))))
+
+(deftest report-parameter-function-resolved-test
+  ; (map (fn [x] (map (fn [f] (f "a")) [x])) [inc]): f receives inc through x
+  (let [top '(map (fn [x] (map (fn [f] (f "a")) [x])) [inc])
+        r (error-report '? top)
+        src (pr-str top)
+        caret (fn [n] (first (filter #(str/ends-with? % (str "[" n "]")) (str/split-lines r))))]
+    (testing "the call shows the function it receives, inc, rather than the parameter f"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))
+    (testing "inc in the vector and \"a\" are highlighted"
+      (is (= (+ 2 (str/last-index-of src "inc")) (str/index-of (caret 1) "^")))
+      (is (= (+ 2 (str/index-of src "\"a\"")) (str/index-of (caret 2) "^"))))))
+
+(deftest report-app-parameter-function-resolved-test
+  ; (map (fn [x] (map (fn [f] (app f "a")) [x])) [inc]): (app f "a") applies f, which is inc
+  (let [top '(map (fn [x] (map (fn [f] (app f "a")) [x])) [inc])
+        r (error-report '? top)]
+    (testing "the app call is shown as the call it makes, with inc in function position"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))))
+
+(deftest report-operator-operand-order-test
+  ; (map (fn [x] (map (fn [f] (app inc f)) [x])) ["a"]): inc is the operator, f the operand
+  (let [top '(map (fn [x] (map (fn [f] (app inc f)) [x])) ["a"])
+        r (error-report '? top)]
+    (testing "the call keeps inc as the operator, with \"a\" as the operand"
+      (is (str/includes? r "(inc \"a\") passes [2] \"a\" to [1] inc, which expects Int, but \"a\" has type Str.")))
+    (testing "the operand is not shown as the parameter f"
+      (is (not (str/includes? r "(app inc f) passes"))))))
 
 (deftest report-details-test
   (testing "application failure lists function and arguments"
