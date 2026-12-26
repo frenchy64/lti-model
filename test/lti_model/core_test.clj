@@ -611,9 +611,13 @@
                          (fst
                            (fst
                              (x4 1)))))))))))))))))
-  ; FIXME BUG! returns Nothing
+  ;regression test for missing constraints for variable upper/lower bounds
+  (is (= 'Int
+         (tc ? (let [pair (ann (fn [x y] (fn [z] (z x y)))
+                               (All [a b c] [a b :-> [[a b :-> c] :-> c]]))
+                     fst  (fn [p] (p (fn [x y] x)))]
+                 (fst (pair 1 2))))))
 ; x4 with 9 fst's, but with polymorphic annotation on 'pair'
-#_
   (is
     (= 'Int
        (tc ?

@@ -1241,9 +1241,12 @@
                              (concat
                                (map #(delay-constraint V X (:lower %) (:upper %) opts)
                                     pconstraints)
-                               (map (fn [{:keys [lower upper]}]
-                                      (gen-constraint V X lower upper opts))
-                                    pbounds))
+                               ; each bound constrains its own variable: lower <: g <: upper
+                               (map (fn [g {:keys [lower upper]}]
+                                      (if (and (= -nothing lower) (= -any upper))
+                                        (trivial-constraint X)
+                                        (constraint-entry X lower (:name g) upper)))
+                                    gs pbounds))
                              opts)
                 ;_ (prn "existing-c" (unparse-cset existing-c))
                 ]
