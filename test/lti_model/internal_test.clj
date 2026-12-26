@@ -6,7 +6,7 @@
             [lti-model.internal :refer :all :as lti]))
 
 (defmacro tc [e]
-  `(unparse-type (u/ret-t (check-form {} '~e))))
+  `(unparse-type (u/ret-t (check-form {} '~e {})) {}))
 
 (defmacro tc-err [e]
   `(u/handle-type-error (fn [^Exception e#]
@@ -16,8 +16,8 @@
          false)))
 
 (defmacro sub? [s t]
-  `(subtype? (parse-type '~s)
-             (parse-type '~t)))
+  `(subtype? (parse-type '~s {})
+             (parse-type '~t {}) {}))
 
 (defmacro evl [e]
   `(eval-form '~e))

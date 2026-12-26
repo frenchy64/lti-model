@@ -75,10 +75,11 @@
 (declare unparse-type resolve-EnclosingFnCase)
 
 ; Any -> T
-(defn parse-type [t]
+(defn parse-type [t opts]
   (let [default-fn #(u/parse-type-by t {:Poly* Poly*
                                         :Mu* Mu*
-                                        :parse-type parse-type})
+                                        :parse-type parse-type}
+                                     opts)
         special-case (and (seq? t)
                           (next t)
                           ('#{PApp TypeCase} (first t)))]
@@ -88,9 +89,9 @@
         PApp
         (let [[psyn & targssyn :as args] (rest t)
               _ (assert (seq args))
-              p (parse-type psyn)
-              _ (assert (u/Poly? p) (unparse-type p))
-              targs (mapv parse-type targssyn)]
+              p (parse-type psyn opts)
+              _ (assert (u/Poly? p) (unparse-type p opts))
+              targs (mapv #(parse-type % opts) targssyn)]
           {:op :PApp
            :poly p
            :args targs})
@@ -98,9 +99,9 @@
         (let [[t & cases :as args] (rest t)
               _ (assert (seq args))
               _ (assert (even? (count cases)))
-              case-pairs (vec (partition 2 (map parse-type cases)))]
+              case-pairs (vec (partition 2 (map #(parse-type % opts) cases)))]
           {:op :TypeCase
-           :t (parse-type t)
+           :t (parse-type t opts)
            :cases case-pairs}))
       :else (default-fn))))
 
@@ -115,12 +116,12 @@
   (u/Poly-bounds-by p images instantiate-all))
 
 ; T -> Any
-(defn unparse-type [t]
+(defn unparse-type [t opts]
   (case (:op t)
-    :TypeCase (list* 'TypeCase (unparse-type (:t t))
+    :TypeCase (list* 'TypeCase (unparse-type (:t t) opts)
                      (->> (:cases t)
                           (mapcat identity)
-                          (map unparse-type)))
+                          (map #(unparse-type % opts))))
     :EnclosingFnType (list 'EnclosingFn (:i t))
     (u/unparse-type-by t 
                        {:Poly-frees u/Poly-frees
@@ -128,7 +129,8 @@
                         :Poly-constraints Poly-constraints
                         :Poly-bounds Poly-bounds
                         :Mu-body Mu-body
-                        :unparse-type unparse-type})))
+                        :unparse-type unparse-type}
+                       opts)))
 
 (declare fv-variances)
 
@@ -163,39 +165,39 @@
 (defn fv [t]
   (u/fv-by t {:fv-variances fv-variances}))
 
-(def constant-type (u/constant-type-fn parse-type))
+(def constant-type (u/constant-type-fn #(parse-type % {})))
 
 (defn type-for-symbol [env e]
   (u/type-for-symbol-with env e constant-type))
 
 (declare subtype?)
 
-(defn subtype-Seq? [s t]
+(defn subtype-Seq? [s t opts]
   {:pre [(u/Seq? s)
          (u/Seq? t)]
    :post [(boolean? %)]}
-  (u/subtype-Seq?-with s t subtype?))
+  (u/subtype-Seq?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-Base-left? [s t]
+(defn subtype-Base-left? [s t opts]
   {:pre [(u/Base? s)]
    :post [(boolean? %)]}
-  (u/subtype-Base-left?-with s t subtype?))
+  (u/subtype-Base-left?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-Union-Intersection? [s t]
+(defn subtype-Union-Intersection? [s t opts]
   {:pre [((some-fn u/Intersection? u/Union?) s t)]
    :post [(boolean? %)]}
-  (u/subtype-Union-Intersection?-with s t subtype?))
+  (u/subtype-Union-Intersection?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-Fn? [s t]
+(defn subtype-Fn? [s t opts]
   {:pre [(u/Fn? s)
          (u/Fn? t)]
    :post [(boolean? %)]}
-  (u/subtype-Fn?-with s t subtype?))
+  (u/subtype-Fn?-with s t #(subtype? %1 %2 opts)))
 
-(defn subtype-IFn? [s t]
+(defn subtype-IFn? [s t opts]
   {:pre [((every-pred u/IFn?) s t)]
    :post [(boolean? %)]}
-  (u/subtype-IFn?-with s t subtype-Fn?))
+  (u/subtype-IFn?-with s t #(subtype-Fn? %1 %2 opts)))
 
 (defn subst [sb t]
   {:pre [(map? sb)
@@ -218,7 +220,7 @@
     (Poly-body poly args)))
 
 
-(defn resolve-TypeCase [t]
+(defn resolve-TypeCase [t opts]
   {:pre [(u/TypeCase? t)]
    :post [(u/Type? %)]}
   (let [subject (:t t)
@@ -229,7 +231,7 @@
     (u/make-I (keep (fn [[l r]]
                       ; eg. (TypeCase subject l r) => r
                       ;     if t <: l
-                      (when (subtype? subject l)
+                      (when (subtype? subject l opts)
                         r))
                     cases))))
 
@@ -237,68 +239,66 @@
 ;      so should not appear here
 (def resolvable? (some-fn u/Mu? u/PApp? u/TypeCase?))
 
-(defn resolve-type [t]
+(defn resolve-type [t opts]
   {:pre [(u/Type? t)]
    :post [(u/Type? %)]}
   (case (:op t)
     :Mu (unfold t)
-    :TypeCase (resolve-TypeCase t)
+    :TypeCase (resolve-TypeCase t opts)
     :PApp (apply-PApp t)))
 
 (defn fully-resolve-type
-  ([t] (fully-resolve-type t #{}))
-  ([t seen]
+  ([t opts] (fully-resolve-type t #{} opts))
+  ([t seen opts]
    (let [_ (when (seen t)
              (throw (Exception. (str "Infinite type detected: "
-                                     (unparse-type t)))))]
+                                     (unparse-type t opts)))))]
      (if (resolvable? t)
-       (recur (resolve-type t) (conj seen t))
+       (recur (resolve-type t opts) (conj seen t) opts)
        t))))
 
-(def ^:dynamic *subtype-seen* #{})
-
-(defn subtype? [s t]
+(defn subtype? [s t opts]
   {:pre [(u/Type? s)
          (u/Type? t)
          (not ((some-fn u/EnclosingFnCase?) s t))]
    :post [(boolean? %)]}
-  (if (or (*subtype-seen* [s t])
+  (if (or ((::subtype-seen opts #{}) [s t])
           (= s t))
     true
-    (binding [*subtype-seen* (conj *subtype-seen* [s t])]
+    (let [opts (assoc opts ::subtype-seen (conj (::subtype-seen opts #{}) [s t]))]
       (cond
-        ((some-fn u/Intersection? u/Union?) s t) (subtype-Union-Intersection? s t)
+        ((some-fn u/Intersection? u/Union?) s t) (subtype-Union-Intersection? s t opts)
 
-        (u/Mu? s) (subtype? (unfold s) t)
-        (u/Mu? t) (subtype? s (unfold t))
+        (u/Mu? s) (subtype? (unfold s) t opts)
+        (u/Mu? t) (subtype? s (unfold t) opts)
 
-        (u/TypeCase? s) (subtype? (resolve-TypeCase s) t)
-        (u/TypeCase? t) (subtype? s (resolve-TypeCase t))
+        (u/TypeCase? s) (subtype? (resolve-TypeCase s opts) t opts)
+        (u/TypeCase? t) (subtype? s (resolve-TypeCase t opts) opts)
 
         (and (u/Poly? s)
              (u/PApp? t))
-        (subtype? s (:poly t))
+        (subtype? s (:poly t) opts)
 
-        ((every-pred u/IFn?) s t) (subtype-IFn? s t)
+        ((every-pred u/IFn?) s t) (subtype-IFn? s t opts)
 
-        ((every-pred u/Seq?) s t) (subtype-Seq? s t)
+        ((every-pred u/Seq?) s t) (subtype-Seq? s t opts)
 
-        (u/Base? s) (subtype-Base-left? s t)
+        (u/Base? s) (subtype-Base-left? s t opts)
 
         :else false))))
 
-(defn expected-error [msg actual expected  e]
-  (u/expected-error-with msg actual expected e unparse-type))
+(defn expected-error [msg actual expected  e opts]
+  (u/expected-error-with msg actual expected e #(unparse-type % opts)))
 
-(defn check-app [cop cargs]
+(defn check-app [cop cargs opts]
   {:pre [(u/Type? cop)
          (every? u/Type? cargs)]
    :post [((some-fn nil? u/Type?) %)]}
-  (let [cop (fully-resolve-type cop)]
+  (let [cop (fully-resolve-type cop opts)]
     (case (:op cop)
       :Union (let [ts (:types cop)
                    _ (assert (some? ts))
-                   rngs (mapv #(check-app % cargs) ts)]
+                   rngs (mapv #(check-app % cargs opts) ts)]
                (when (every? u/Type? rngs)
                  (u/make-U rngs)))
       :Intersection (let [ts (:types cop)
@@ -306,7 +306,7 @@
                           rngs (vec
                                  (keep #(u/handle-type-error
                                           (fn [_] nil)
-                                          (check-app % cargs))
+                                          (check-app % cargs opts))
                                        ts))]
                       (when (seq rngs)
                         (u/make-I rngs)))
@@ -316,20 +316,20 @@
                              :post [((some-fn nil? u/Type?) %)]}
                             (when (= (count cargs)
                                      (count (:dom m)))
-                              (when (every? identity (map subtype? cargs (:dom m)))
+                              (when (every? identity (map #(subtype? %1 %2 opts) cargs (:dom m)))
                                 (:rng m))))
                           (:methods cop))]
              (when (seq as)
                (u/make-I as)))
       :Poly (throw (ex-info (str "Cannot invoke polymorphic function, must instantiate: "
-                                 (unparse-type cop))
+                                 (unparse-type cop opts))
                             {u/type-error-kw true})))))
 
 (declare check)
 
 (def reserved-symbols '#{ann fn fn*})
 
-(defn check-fn [env e exp]
+(defn check-fn [env e exp opts]
   {:pre [(map? env)
          ((every-pred seq? seq) e)
          (u/Type? exp)]
@@ -349,7 +349,7 @@
         ; check body. no use for return type because entire interface is provided
         ; for each function, so it's thrown away.
         _ ((fn chk-fn [exp]
-             (let [exp (fully-resolve-type exp)]
+             (let [exp (fully-resolve-type exp opts)]
                (case (:op exp)
                  :Intersection (let [rs (mapv chk-fn (:types exp))]
                                  (when (every? identity rs)
@@ -361,36 +361,37 @@
                                                 (throw (ex-info (str "Function does not match expected number of parameters"
                                                                      "\nActual:\n\t" (count plist)
                                                                      "\nExpected:\n\t" (count dom)
-                                                                     "\nExpected type:\n\t" (unparse-type m)
+                                                                     "\nExpected type:\n\t" (unparse-type m opts)
                                                                      "\nin:\n\t" e)
                                                                 {u/type-error-kw true})))
                                             env (merge env (zipmap plist dom))
-                                            rng (binding [u/*enclosing-fn-stack* (conj u/*enclosing-fn-stack*
-                                                                                       {:op :IFn
-                                                                                        :methods [m]})]
-                                                  (check env body))
+                                            rng (check env body
+                                                       (update opts ::u/enclosing-fn-stack conj
+                                                               {:op :IFn
+                                                                :methods [m]}))
                                             rng-t (u/ret-t rng)
                                             exp (:rng m)
-                                            _ (when-not (subtype? rng-t exp)
+                                            _ (when-not (subtype? rng-t exp opts)
                                                 (expected-error "Unexpected function body"
                                                                 rng-t
                                                                 exp
-                                                                (pr-str body)))]
+                                                                (pr-str body)
+                                                                opts))]
                                         nil))
                                     (:methods exp))]
                         nil))))
            exp)]
-    (u/->Result (list 'ann e (unparse-type exp))
+    (u/->Result (list 'ann e (unparse-type exp opts))
                 exp)))
 
-(defn check [env e]
+(defn check [env e opts]
   {:pre [(map? env)]
    :post [(u/Result? %)]}
   (cond
     ; locals shadow globals, except when used as a special form like (ann ...)
     (symbol? e) (u/->Result e (type-for-symbol env e))
     ((some-fn integer? string?) e) (u/->Result e (u/type-for-value e))
-    (vector? e) (let [rs (mapv #(check env %) e)]
+    (vector? e) (let [rs (mapv #(check env % opts) e)]
                   (u/->Result (mapv u/ret-e rs)
                               {:op :Seq
                                :type (u/make-U (map u/ret-t rs))}))
@@ -403,45 +404,43 @@
                                (throw (ex-info (str "Extra arguments to 'ann': " more)
                                                {u/type-error-kw true})))
                            _ (assert (= 2 (count args)) "Not enough arguments to 'ann'")
-                           exp (parse-type at)]
+                           exp (parse-type at opts)]
                        (cond
                          ; (ann (fn ...) t)
                          (and ((every-pred seq? seq) e')
                               ('#{fn fn*} (first e')))
-                         (check-fn env e' exp)
+                         (check-fn env e' exp opts)
 
                          ; (ann e t)
-                         :else (let [r (check env e')
-                                     _ (when-not (subtype? (u/ret-t r) exp)
+                         :else (let [r (check env e' opts)
+                                     _ (when-not (subtype? (u/ret-t r) exp opts)
                                          (expected-error "Incorrect annotation for 'ann'"
                                                          (u/ret-t r)
                                                          exp
-                                                         e))]
+                                                         e
+                                                         opts))]
                                  ;(prn "ann")
-                                 (u/->Result (list 'ann (u/ret-e r) (unparse-type exp))
+                                 (u/->Result (list 'ann (u/ret-e r) (unparse-type exp opts))
                                              exp))))
-                 (let [rcop (check env op)
+                 (let [rcop (check env op opts)
                        cop (u/ret-t rcop)
-                       rcargs (mapv #(check env %) args)
+                       rcargs (mapv #(check env % opts) args)
                        cargs (mapv u/ret-t rcargs)]
-                   (if-let [t (check-app cop cargs)]
+                   (if-let [t (check-app cop cargs opts)]
                      (u/->Result (map u/ret-e (cons rcop rcargs))
                                  t)
                      (throw (ex-info (str "Could not apply function: "
                                           "\nFunction:\n\t"
-                                          (u/indent-str-by "\t" (with-out-str (pp/pprint (unparse-type cop))))
-                                          "\nArguments:\n" (apply str (map #(println-str (str "\t" %)) (map unparse-type cargs)))
+                                          (u/indent-str-by "\t" (with-out-str (pp/pprint (unparse-type cop opts))))
+                                          "\nArguments:\n" (apply str (map #(println-str (str "\t" %)) (map #(unparse-type % opts) cargs)))
                                           "\n\nin:\n\t" e)
                                      {u/type-error-kw true}))))))
     :else (assert nil (str "Bad expression in check: " (pr-str e)))))
 
-(def ^:dynamic *in-check-form* false)
-
-(defn check-form [env e]
-  (assert (not *in-check-form*))
-  (binding [u/*enclosing-fn-stack* []
-            *in-check-form* true]
-    (check env e)))
+(defn check-form [env e opts]
+  (assert (not (::in-check-form opts)))
+  (let [opts (assoc opts ::u/enclosing-fn-stack [] ::in-check-form true)]
+    (check env e opts)))
 
 ;assumes form is well-typed
 (defn eval-form [form]
