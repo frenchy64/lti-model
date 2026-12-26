@@ -42,6 +42,17 @@
          (map str)
          set)))
 
+(defn- constraint-fns
+  "The function types of the constraints on the binders of an All type, in print order.
+   A constraint [x :< F] with F a function type makes F a shape the variables must fit."
+  [t]
+  (when (and (seq? t) (= 'All (first t)))
+    (let [v (vec (second t))
+          i (.indexOf v :constraints)]
+      (when (>= i 0)
+        (sort-by pr-str (for [[_ op f] (nth v (inc i)) :when (and (= :< op) (fn-type? f))]
+                          f))))))
+
 (defn- join-parts [parts]
   (vec (apply concat (interpose [" "] parts))))
 
@@ -170,7 +181,12 @@
             (let [binders (binders-of fn-type)
                   dom-items (mapv #(items % :- :dom) dom)
                   rng-items (items rng :+ :rng)
-                  [n1 sig-parts] (number-parts (conj dom-items rng-items) 0 :id)
+                  ; the constraints' shapes are numbered with the signature, after it
+                  con-items (mapv #(items % :- :dom) (constraint-fns fn-type))
+                  [n1 all-sig] (number-parts (vec (concat (conj dom-items rng-items) con-items))
+                                             0 :id)
+                  sig-parts (vec (take (inc (count dom)) all-sig))
+                  con-parts (vec (drop (inc (count dom)) all-sig))
                   [n2 arg-parts] (number-parts
                                    (mapv #(items (strip-poly %) :+ nil) arg-types) n1 :id)
                   [_ exp-parts] (number-parts
@@ -180,7 +196,8 @@
                   exp-atoms (when expected (filter map? (first exp-parts)))
                   dom-atoms (mapv #(filter map? %) dom-n)
                   arg-atoms (mapv #(filter map? %) arg-parts)
-                  sig-atoms (vec (apply concat (conj dom-atoms rng-n)))
+                  con-atoms (vec (filter map? (apply concat con-parts)))
+                  sig-atoms (vec (concat (apply concat (conj dom-atoms rng-n)) con-atoms))
                   ; a plain argument passed to a plain input is the same node
                   aliased (into {}
                                 (for [i (range (count dom))
@@ -230,6 +247,7 @@
                                    :when (not= f t)]
                                (assoc e :from f :to t)))
                   all-ids (map :id (filter map? (concat (apply concat sig-parts)
+                                                        (apply concat con-parts)
                                                         (apply concat arg-parts)
                                                         (apply concat exp-parts))))
                   nodes (distinct (map canon all-ids))
@@ -264,6 +282,7 @@
                   named (render (items fn-type :+ nil) :atom)
                   ; a node's name: the argument's type where it is one, else the signature's
                   name-of (into {} (for [a (concat (apply concat sig-parts)
+                                                   (apply concat con-parts)
                                                    (apply concat exp-parts)
                                                    (apply concat arg-parts))
                                          :when (map? a)]
@@ -281,7 +300,7 @@
                                    [{:title "expected"
                                      :text (:text (render (first exp-parts) #(str (num %))))}])))
                   atoms (vec (concat
-                               (for [a (filter map? (apply concat sig-parts))]
+                               (for [a (concat (filter map? (apply concat sig-parts)) con-atoms)]
                                  {:role :signature :name (:atom a) :pol (:pol a) :num (num a)})
                                (for [[i ps] (map-indexed vector arg-parts)
                                      a (filter map? ps)]

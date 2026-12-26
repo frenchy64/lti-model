@@ -88,3 +88,28 @@
       (is (str/includes? text "  Int <: a <: Any")))
     (testing "rendering is a pure function of the data"
       (is (= text (flow/render-data-flow (flow-of '(Seq Int) '(app id 1))))))))
+
+; core_test.clj: ((comp (fn [x] x) (fn [x] x)) 1) against (Seq Int).
+; The comp's intermediate variable b is a node of the flow, since it carries
+; the value from the first identity function to the second.
+(deftest data-flow-comp-test
+  (let [d (flow-of '(Seq Int) '((comp (fn [x] x) (fn [x] x)) 1))]
+    (testing "a diagram is produced for the failing application"
+      (is (some? d)))
+    (testing "the instance is numbered as in the diagram: (comp ...) : [1 -> 6]"
+      (is (= "[1 :-> 6]" (:text (first (:columns d))))))
+    (testing "the intermediate variable b is a numbered node of the signature"
+      (is (= 3 (num-of d :signature "b"))))
+    (testing "the chain of flows runs through a, b and c to the expected Int"
+      (is (= [{:from 1 :from-name "Int" :to 2 :to-name "a" :label "a"}
+              {:from 3 :from-name "b" :to 4 :to-name "b" :label "b"}
+              {:from 5 :from-name "c" :to 6 :to-name "c" :label "c"}
+              {:from 6 :from-name "c" :to 7 :to-name "Int" :label "result"}]
+             (:flows d))))
+    (testing "bounds: a is Int, c is at most Int, b is unconstrained"
+      (is (= [{:var "a" :lower ["Int"] :upper []}
+              {:var "b" :lower [] :upper []}
+              {:var "c" :lower [] :upper ["Int"]}]
+             (:bounds d))))
+    (testing "nothing is unaligned here"
+      (is (empty? (:unaligned d))))))
