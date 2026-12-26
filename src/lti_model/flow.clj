@@ -159,6 +159,20 @@
        " <: " v " <: "
        (if (seq upper-names) (str/join " | " upper-names) "Any")))
 
+(defn- shape
+  "A line of text for the diagram: its items spelled out with their names, and for
+   each atom the [start end) extent in the text and its flow number."
+  [title its num]
+  (reduce (fn [{:keys [text marks] :as acc} it]
+            (if (string? it)
+              (assoc acc :text (str text it))
+              (let [start (count text)
+                    end (+ start (count (:atom it)))]
+                (assoc acc :text (str text (:atom it))
+                           :marks (conj marks {:start start :end end :num (num it)})))))
+          {:title title :text "" :marks []}
+          its))
+
 (defn data-flow-diagram
   "The data flow of applying the polymorphic function type `fn-type` to argument
    types `arg-types`, which was expected to have type `expected` (nil if unknown).
@@ -315,7 +329,19 @@
                                              (range (count dom)))
                                    ["some argument shapes differ from their parameters: flow not traced"]))
                   bounds (vec (for [v binders]
-                                {:var v :lower (vec (lower-of v)) :upper (vec (upper-of v))}))]
+                                {:var v :lower (vec (lower-of v)) :upper (vec (upper-of v))}))
+                  shapes (vec (concat
+                                [(shape "signature"
+                                        (vec (concat ["["]
+                                                     (join-parts (concat (butlast sig-parts)
+                                                                         [[":->"]]
+                                                                         [(last sig-parts)]))
+                                                     ["]"]))
+                                        num)]
+                                (map-indexed (fn [i p] (shape (str "arg " (inc i)) p num))
+                                             arg-parts)
+                                (when expected
+                                  [(shape "expected" (first exp-parts) num)])))]
               {:signature {:text (:text named)
                            :cols (:cols named)
                            :pols (vec (map :pol (filter map? (items fn-type :+ nil))))}
@@ -323,7 +349,14 @@
                :columns columns
                :flows flows
                :unaligned unaligned
-               :bounds bounds})))))))
+               :bounds bounds
+               :shapes shapes})))))))
+
+(defn flow-line
+  "One line of the flows section: `from -> to label`, with the atoms' numbers and names."
+  [{:keys [from from-name to to-name label]}]
+  (format "%-14s -> %-14s %s"
+          (str from " " from-name) (str to " " to-name) label))
 
 (defn render-data-flow
   "The text of a data flow diagram from data-flow-diagram."
@@ -338,9 +371,7 @@
          (str "           " (marks-line (:cols signature) (:pols signature)))]
         (map #(str "  " %) (side-by-side blocks 4))
         ["" "flows:"]
-        (for [{:keys [from from-name to to-name label]} flows]
-          (str "  " (format "%-14s -> %-14s %s"
-                            (str from " " from-name) (str to " " to-name) label)))
+        (map #(str "  " (flow-line %)) flows)
         (map #(str "  " %) unaligned)
         ["" "bounds:"]
         (for [{:keys [var lower upper]} bounds]

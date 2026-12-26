@@ -12,13 +12,20 @@
 ;;   Up / Down       history
 ;;   Alt-<letter>    insert a template form, the cursor lands on the `|` slot (see :shortcuts)
 ;;
-;; Commands (typed alone on a line): :help :shortcuts :types :quit
+;; Commands (typed alone on a line): :help :shortcuts :types :elab :step :quit
+;;
+;; After a type error with a data flow, :step walks through the flows. Each step
+;; highlights in the source the subforms it concerns; Right/Enter/n go on, Left/p
+;; go back, q leaves.
 (ns lti-repl
   (:require [clojure.string :as str]
+            [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.java.shell :refer [sh]]
             [clojure.pprint :refer [pprint]]
             [lti-model.core :as lti]
             [lti-model.errors :as errors]
+            [lti-model.flow :as flow]
             [lti-model.util :as u])
   (:import [java.util.concurrent LinkedBlockingQueue TimeUnit]
            [java.io PushbackReader StringReader StringWriter]))
@@ -291,7 +298,12 @@
                                   {:error (if (u/type-error? e)
                                             ; formatting can be interrupted too
                                             (errors/format-type-error form e)
-                                            (or (ex-message e) (str e)))}))
+                                            (or (ex-message e) (str e)))
+                                   :walk (when (u/type-error? e)
+                                           (try
+                                             (errors/flow-walk form e)
+                                             (catch InterruptedException ie (throw ie))
+                                             (catch Throwable _ nil)))}))
                               (catch InterruptedException _
                                 {:interrupted true})))))]
     (.setDaemon worker true)
@@ -308,11 +320,17 @@
 
 (def show-elab? (atom false))
 
-(defn show-result! [{:keys [type elab value error interrupted]}]
+;; The data flow of the last form that failed with a type error, for :step.
+(def last-walk (atom nil))
+
+(defn show-result! [{:keys [type elab value error interrupted walk]}]
   (cond
     interrupted (println (str esc (colors :yellow) "Interrupted." reset-color))
-    error (doseq [l (str/split-lines error)]
-            (println (str esc (colors :red) "  " l reset-color)))
+    error (do (doseq [l (str/split-lines error)]
+                (println (str esc (colors :red) "  " l reset-color)))
+              (when walk
+                (println (str esc (colors :dim) "  Type :step to step through the data flow."
+                              reset-color))))
     :else (do (println (str esc (colors :cyan) "  : " type reset-color))
               (when @show-elab?
                 (doseq [l (str/split-lines (str/trimr (with-out-str (pprint elab))))]
@@ -331,11 +349,88 @@
     (loop [forms (read-forms text)]
       (when-let [f (first forms)]
         (let [r (run-interruptibly q f)]
+          (reset! last-walk (:walk r))
           (show-result! r)
           (when-not (or (:error r) (:interrupted r))
             (recur (rest forms))))))
     (catch Exception e
       (show-result! {:error (or (ex-message e) (str e))}))))
+
+;; ---------------------------------------------------------------------------
+;; Data flow stepping
+
+(defn- visible-len [s]
+  (count (str/replace s #"\u001b\[[0-9;]*m" "")))
+
+(defn- highlight
+  "src with the characters inside the [start end) spans in reverse video."
+  [src spans]
+  (let [marked (reduce (fn [m [s e]] (into m (range s e))) #{} spans)]
+    (apply str (map-indexed (fn [i c]
+                              (if (marked i)
+                                (str esc "[7m" c esc "[27m")
+                                c))
+                            src))))
+
+(defn step-through!
+  "Shows the data flow of the last type error one step at a time. The source
+   shows in reverse video the parts the current step concerns, the current flow
+   is marked in the list of flows, and the expected type is shown above them.
+   A step with a nested walk (its value has a data flow of its own) can be entered
+   with i and left with Backspace. Right/Enter/n/Space go on, Left/p go back,
+   q or Ctrl-C leave."
+  [q walk]
+  (let [cols (tty-cols)]
+    ;; stack: the walk being shown on top, with the index of its current step
+    (loop [stack [{:walk walk :i 0}] drawn 0]
+      (when (pos? drawn)
+        (print (str esc "[" drawn "A\r" esc "[J")))
+      (let [{w :walk i :i} (peek stack)
+            {:keys [src steps shapes]} w
+            n (count steps)
+            {:keys [flow spans into]} (nth steps i)
+            depth (dec (count stack))
+            lines (concat
+                    [(str esc (colors :bold) "Data flow step " (inc i) " of " n reset-color
+                          (when (pos? depth) (str " (nested " depth " deep)"))
+                          esc (colors :dim)
+                          (str "  (right/enter next, left back, "
+                               (when into "i into nested, ")
+                               (when (pos? depth) "backspace out, ")
+                               "q quit)")
+                          reset-color)]
+                    [(str "  " (highlight src spans))]
+                    ; the signature and argument types, with the atoms this step's flow touches
+                    (for [{:keys [title text marks]} shapes]
+                      (let [active #{(:from flow) (:to flow)}]
+                        (str "  " title ": "
+                             (highlight text (for [m marks :when (active (:num m))]
+                                               [(:start m) (:end m)])))))
+                    (for [[j s] (map-indexed vector steps)]
+                      (if (= j i)
+                        (str esc (colors :yellow) "> " (flow/flow-line (:flow s)) reset-color)
+                        (str "  " (flow/flow-line (:flow s))))))
+            rows (reduce + (for [l lines]
+                             (max 1 (quot (+ (visible-len l) cols -1) cols))))]
+        (doseq [l lines] (print (str l "\r\n")))
+        (flush)
+        (let [[kind arg] (read-key q)
+              move (cond
+                     (#{:right :enter :down} kind) 1
+                     (and (= kind :char) (#{"n" " " "j"} arg)) 1
+                     (#{:left :up} kind) -1
+                     (and (= kind :char) (#{"p" "k"} arg)) -1)
+              quit? (or (#{:ctrl-c :ctrl-d :eof} kind) (and (= kind :char) (= arg "q")))]
+          (cond
+            quit? (do (print (str esc "[" rows "A\r" esc "[J")) (flush))
+            move (recur (conj (pop stack)
+                              (assoc (peek stack) :i (max 0 (min (dec n) (+ i move)))))
+                        rows)
+            (and into (= kind :char) (= arg "i"))
+            (recur (conj stack {:walk into :i 0}) rows)
+            (and (pos? depth) (= kind :backspace))
+            (recur (pop stack) rows)
+            :else (recur stack rows)))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Help text
@@ -359,7 +454,7 @@
      "(U A B) unions, (I A B) intersections, (All [a] T) polymorphism, (Rec [a] T)",
      "recursion. In an (ann e T), ? means \"infer this part\".",
      "",
-     "Commands: :help  :shortcuts  :types  :elab [on|off]  :quit",
+     "Commands: :help  :shortcuts  :types  :elab [on|off]  :step  :quit",
      "Ctrl-C interrupts type checking or evaluation. Ctrl-D quits on an empty line.",
      "Up/Down recall earlier forms. Enter adds a line while a form is unfinished."]))
 
@@ -464,12 +559,15 @@
 
 (defn elab-status [] (str "Elaboration display " (if @show-elab? "on" "off") "."))
 
-(defn run-command! [cmd]
+(defn run-command! [q cmd]
   (let [[name arg] (str/split (str/trim cmd) #"\s+" 2)]
     (case name
       (":help" ":h") (print-help!)
       ":shortcuts" (print-line! (shortcuts-text))
       ":types" (print-line! (types-text))
+      ":step" (if-let [walk @last-walk]
+                (step-through! q walk)
+                (print-line! "No data flow to step through: the last form did not fail with a type error that has one."))
       ":elab" (do (case arg
                     nil (swap! show-elab? not)
                     "on" (reset! show-elab? true)
@@ -479,12 +577,29 @@
       (print-line! (str "Unknown command " cmd ". Try :help.")))
     :continue))
 
+;; Submissions are kept across sessions in this file, one EDN string per line
+;; (so multi-line submissions fit on one line). It is relative to the working
+;; directory, which script/lti-repl sets to the repo root.
+(def history-file ".lti-repl-history")
+
+(defn load-history []
+  (let [f (io/file history-file)]
+    (if (.exists f)
+      (vec (for [line (str/split-lines (slurp f))
+                 :let [s (try (edn/read-string line) (catch Exception _ nil))]
+                 :when (string? s)]
+             s))
+      [])))
+
+(defn save-history! [text]
+  (spit history-file (str (pr-str text) "\n") :append true))
+
 (defn -main []
   (let [q (start-reader!)
         saved (enter-raw!)]
     (try
       (print-help!)
-      (loop [history []]
+      (loop [history (load-history)]
         (let [text (read-input q history)]
           (cond
             (= text eof-marker) nil
@@ -494,13 +609,12 @@
             (= ":quit" (str/trim text)) nil
 
             :else
-            (do
+            (let [new? (not= text (peek history))]
+              (when new? (save-history! text))
               (if (str/starts-with? text ":")
-                (run-command! text)
+                (run-command! q text)
                 (eval-text! q text))
-              (recur (if (= text (peek (vec history)))
-                       history
-                       (conj history text)))))))
+              (recur (if new? (conj history text) history))))))
       (finally
         (restore! saved)))))
 

@@ -72,6 +72,56 @@
                                            (when-not (= '? expected) expected))]
         (into ["" "Data flow:"] (str/split-lines (flow/render-data-flow d)))))))
 
+(defn- span-of
+  "[start end) of the printed form `form` in `src`, or nil if it is not there."
+  [src form]
+  (let [part (pr-str form)
+        i (or (token-index src part) (str/index-of src part))]
+    (when i [i (+ i (count part))])))
+
+(defn flow-walk
+  "A step-through of the data flow of the failed application in the type error `ex`,
+   raised while checking the top-level form `top`. Returns
+     {:src String, :expected String or nil, :steps [{:flow flow-map, :spans [[start end] ...],
+                                                     :into walk-or-nil}]}
+   `:into` is a nested walk for a step whose value has its own data flow; it is
+   nil when there is none.
+   where each step is one flow of the diagram, in order, and the spans are the
+   parts of `src` that step concerns: an `arg N` flow the Nth argument, a `result`
+   flow the application being checked, and a type variable's flow the arguments
+   whose types mention it. Returns nil when there is no diagram or no flows."
+  [top ex]
+  (u/check-interrupt!)
+  (let [data (ex-data ex)
+        {::u/keys [function arguments expected]} data
+        loc (::u/loc data)
+        arguments (vec arguments)]
+    (when (and function (seq arguments))
+      (when-let [d (flow/data-flow-diagram function (map second arguments)
+                                           (when-not (= '? expected) expected))]
+        (when (seq (:flows d))
+          (let [src (pr-str top)
+                arg-span (fn [i]
+                           (when (< -1 i (count arguments))
+                             (span-of src (first (nth arguments i)))))
+                arg-nums (fn [num]
+                           (set (for [a (:atoms d) :when (and (= :arg (:role a)) (= num (:num a)))]
+                                  (dec (:arg a)))))
+                spans-of (fn [{:keys [from to label]}]
+                           (if-let [[_ n] (re-matches #"arg (\d+)" label)]
+                             [(arg-span (dec (parse-long n)))]
+                             (if (= "result" label)
+                               [(when loc (span-of src loc))]
+                               (map arg-span (sort (into (arg-nums from) (arg-nums to)))))))]
+            {:src src
+             :expected (when (and expected (not= '? expected)) (str expected))
+             ; the signature, arguments and expected type as text, with each atom's extent
+             ; and flow number: {:title :text :marks [{:start :end :num}]}
+             :shapes (:shapes d)
+             :steps (vec (for [f (:flows d)]
+                           {:flow f
+                            :spans (vec (remove nil? (spans-of f)))}))}))))))
+
 (defn format-type-error
   "Explains a type error raised while checking the top-level form `top`.
    `ex` is the ExceptionInfo the checker threw."
