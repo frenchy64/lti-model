@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Run the test suite under babashka, without starting a JVM.
-# Usage: script/test-bb [test-ns ...]   (defaults to all test namespaces)
+# Usage: script/test-bb [test-ns ...]   (defaults to all test namespaces under test/)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 if [ "$#" -eq 0 ]; then
-  set -- lti-model.core-test lti-model.internal-test
+  # every test namespace under test/, e.g. test/lti_model/flow_test.clj -> lti-model.flow-test
+  set -- $(cd test && find . -name '*_test.clj' | sed -e 's|^\./||' -e 's|\.clj$||' -e 's|/|.|g' -e 's|_|-|g' | sort)
 fi
 
 # Build a quoted vector of the namespace symbols, e.g. '[a.b-test c.d-test]

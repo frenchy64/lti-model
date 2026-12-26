@@ -4,6 +4,7 @@
 ; under the innermost subexpression being checked, and the types involved.
 (ns lti-model.errors
   (:require [clojure.string :as str]
+            [lti-model.flow :as flow]
             [lti-model.util :as u]))
 
 (def ^:private wild-str "?")
@@ -30,6 +31,7 @@
   "Index of the first occurrence of `part` in `src` that is not inside a longer token."
   [src part]
   (loop [from 0]
+    (u/check-interrupt!)
     (when-let [i (str/index-of src part from)]
       (let [before (when (pos? i) (.charAt ^String src (dec i)))
             after-i (+ i (count part))
@@ -61,15 +63,26 @@
     (when (and expected (not actual) (not= wild-str (str expected)))
       [(str "Expected: " expected)])))
 
+(defn- flow-lines
+  "The data flow diagram for a failed application of a polymorphic function, or nil."
+  [data]
+  (let [{::u/keys [function arguments expected]} data]
+    (when (and function (seq arguments))
+      (when-let [d (flow/data-flow-diagram function (map second arguments)
+                                           (when-not (= '? expected) expected))]
+        (into ["" "Data flow:"] (str/split-lines (flow/render-data-flow d)))))))
+
 (defn format-type-error
   "Explains a type error raised while checking the top-level form `top`.
    `ex` is the ExceptionInfo the checker threw."
   [top ex]
+  (u/check-interrupt!)
   (let [data (ex-data ex)
         loc (::u/loc data)
         lines (cond-> [(headline ex data)]
                 loc (into (when-let [[src caret] (caret-lines top loc)]
                             ["" (str "  " src) (str "  " caret)]))
                 :always (into (let [ds (vec (details data))]
-                                (when (seq ds) (into [""] ds)))))]
+                                (when (seq ds) (into [""] ds))))
+                :always (into (flow-lines data)))]
     (str/join "\n" lines)))

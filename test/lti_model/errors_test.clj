@@ -3,6 +3,7 @@
             [clojure.string :as str]
             [lti-model.core :as lti]
             [lti-model.errors :as errors]
+            [lti-model.flow :as flow]
             [lti-model.util :as u]))
 
 ; The type error thrown by checking `e` against prototype `P`, or nil if it checks.
@@ -83,3 +84,21 @@
   (testing "a mismatch does not repeat the expected type"
     (is (not (str/includes? (error-report '[Int :-> Int] '(ann (fn [x] x) [Str :-> Int]))
                             "Expected:")))))
+
+(deftest interrupt-test
+  (testing "formatting a type error stops when the thread is interrupted"
+    (let [ex (type-err '? '(inc "a"))]
+      (try
+        (.interrupt (Thread/currentThread))
+        (is (thrown? InterruptedException (errors/format-type-error '(inc "a") ex)))
+        (finally (Thread/interrupted)))))
+  (testing "the diagram stops when the thread is interrupted"
+    (try
+      (.interrupt (Thread/currentThread))
+      (is (thrown? InterruptedException
+                   (flow/data-flow-diagram '(All [a b] [[a :-> b] a :-> b])
+                                           ['(All [a] [a :-> a]) 'Int]
+                                           'Int)))
+      (finally (Thread/interrupted))))
+  (testing "without an interrupt the same calls succeed"
+    (is (string? (errors/format-type-error '(inc "a") (type-err '? '(inc "a")))))))

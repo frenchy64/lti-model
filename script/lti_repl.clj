@@ -283,13 +283,17 @@
                  (fn []
                    (deliver result
                             (try
-                              (check-and-eval form)
+                              (try
+                                (check-and-eval form)
+                                (catch InterruptedException e
+                                  (throw e))
+                                (catch Throwable e
+                                  {:error (if (u/type-error? e)
+                                            ; formatting can be interrupted too
+                                            (errors/format-type-error form e)
+                                            (or (ex-message e) (str e)))}))
                               (catch InterruptedException _
-                                {:interrupted true})
-                              (catch Throwable e
-                                {:error (if (u/type-error? e)
-                                          (errors/format-type-error form e)
-                                          (or (ex-message e) (str e)))})))))]
+                                {:interrupted true})))))]
     (.setDaemon worker true)
     (.start worker)
     (loop []
