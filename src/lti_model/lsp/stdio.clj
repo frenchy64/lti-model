@@ -62,12 +62,13 @@
       (.write out body)
       (.flush out))))
 
-(defn -main
-  "Serves one client until it sends exit or closes stdin, then waits for the checks still
-   running, so their diagnostics are sent."
-  [& _args]
-  (let [in   (BufferedInputStream. System/in)
-        out  (BufferedOutputStream. System/out)
+(defn serve!
+  "Serves one client on the input and output streams until it sends exit or closes the input,
+   then waits for the checks still running, so their diagnostics are sent. Used by -main on
+   stdio, and by lti-model.lsp.nrepl on a socket."
+  [^InputStream in-stream ^OutputStream out-stream]
+  (let [in   (BufferedInputStream. in-stream)
+        out  (BufferedOutputStream. out-stream)
         lock (Object.)
         srv  (server/new-server {:send! #(write-message! out lock %)})]
     (loop []
@@ -84,3 +85,8 @@
           (recur))))
     (server/await! srv)
     (.flush out)))
+
+(defn -main
+  "Serves the language server on stdin and stdout (see serve!)."
+  [& _args]
+  (serve! System/in System/out))
