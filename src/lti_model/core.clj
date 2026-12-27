@@ -338,6 +338,7 @@
          (not= -wild s)
          (not= -wild t)]
    :post [(boolean? %)]}
+  (u/check-interrupt!)
   ;(prn "subtype?")
   ;(prn "s" (unparse-type s))
   ;(prn "t" (unparse-type t))
@@ -395,6 +396,7 @@
          (u/Type? t)
          (u/Type? P)]
    :post [((some-fn nil? u/Type?) %)]}
+  (u/check-interrupt!)
   ;(prn "match-dir" dir)
   ;(prn "t" (unparse-type t))
   ;(prn "P" (unparse-type P))
@@ -855,6 +857,7 @@
 
 (defn process-delays [c opts]
   {:pre [c]}
+  (u/check-interrupt!)
   (let [process-delay (fn [c {:keys [V X lower upper] :as dly}]
                         {:pre [c
                                (or (empty? (set/intersection (fv lower) X))
@@ -1191,6 +1194,7 @@
               (and (map? %)
                    (u/Type? (:rng-t %))
                    (u/Type? (:interface %))))]}
+  (u/check-interrupt!)
   ;(prn "solve-app" (:op cop))
   ;(prn "cop" (unparse-type cop))
   ;(prn "P" (unparse-type P))
@@ -1323,6 +1327,7 @@
 ; dirty-tree-walk expression e and resolve symbolic closures
 (defn resolve-symbolic-closures [closure-cache e opts]
   {:pre [(map? closure-cache)]}
+  (u/check-interrupt!)
   ;postwalk because suggested-annotation-for-closure already traverses its result
   ; to resolve closures, and so we can also simplify TypeCase types
   (walk/postwalk (fn [e]
@@ -1488,6 +1493,7 @@
   {:pre [(u/Type? P-interface)
          (Closure? clos)]
    :post [(u/Result? %)]}
+  (u/check-interrupt!)
   ;(prn "checking closure " (:expr clos) "at" (unparse-type P-interface))
   (let [_ (when-not (u/IFn? P-interface)
             (throw (ex-info (str "Expected function type annotation for function" (:expr clos)
@@ -1563,6 +1569,7 @@
   {:pre [(u/Type? P)
          (map? env)]
    :post [(u/Result? %)]}
+  (u/check-interrupt!)
   (cond
     ; locals shadow globals
     (symbol? e) (let [t (type-for-symbol env e)
