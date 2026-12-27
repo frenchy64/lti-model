@@ -339,6 +339,8 @@
     (set-html! "tutorial-text" (esc (when @tutorial (tutorial-html))))
     (set! (.-hidden (by-id "text-panel")) (not @show-text?))
     (set! (.-hidden (by-id "log-panel")) (empty? @log-entries))
+    (set! (.-hidden (by-id "log-grip")) (empty? @log-entries))
+    (set! (.-hidden (by-id "text-grip")) (not @show-text?))
     ;; Disable the operations that do nothing here (they return the same state).
     (doseq [b (array-seq (js/document.querySelectorAll "[data-op]"))]
       (let [f (get ops (aget (.-dataset b) "op"))]
