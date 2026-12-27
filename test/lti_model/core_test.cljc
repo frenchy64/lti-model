@@ -107,6 +107,33 @@
   ; function to invoke it
   (is (= '[[Int :-> Nothing] :-> Int]
          (tc [[Int :-> ?] :-> Int] (fn [f] (f 1)))))
+  ; No Nothing can be extracted from that type: the wildcard resolves to [Int :-> Nothing],
+  ; which no lambda has, so applying it to any lambda is rejected.
+  (testing "the synthesized [[Int :-> Nothing] :-> Int] cannot be applied to a lambda"
+    (is (tc-err ? ((ann (fn [f] (f 1)) [[Int :-> ?] :-> Int])
+                   (ann (fn [x] (inc x)) [Int :-> Int]))) "returns Int, not Nothing")
+    (is (tc-err ? ((ann (fn [f] (f 1)) [[Int :-> ?] :-> Int])
+                   (ann (fn [x] [1 2]) [Int :-> (Seq Int)]))) "returns a sequence")
+    (is (tc-err ? ((ann (fn [f] (f 1)) [[Int :-> ?] :-> Int])
+                   (ann (fn [x] x) [Nothing :-> Nothing]))) "takes Nothing, not Int"))
+  (testing "no lambda has type [Int :-> Nothing]"
+    (is (tc-err [Int :-> Nothing] (fn [x] (inc x))))
+    (is (tc-err [Int :-> Nothing] (fn [x] 1)))
+    (is (tc-err [Int :-> Nothing] (fn [x] [x]))))
+  ; The parameter f has type [Int :-> Nothing]. It cannot be supplied, but inside the body it
+  ; can be called: its result, Nothing, is accepted wherever Int is expected.
+  (testing "a parameter of type [Int :-> Nothing] can be called, and its Nothing result used at Int"
+    (is (= '[[Int :-> Nothing] :-> Int]
+           (tc [[Int :-> Nothing] :-> Int] (fn [f] (f 1)))))
+    (is (= '[[Int :-> Nothing] :-> Int]
+           (tc [[Int :-> Nothing] :-> Int] (fn [f] (inc (f 1))))))
+    (is (= '[[Int :-> Nothing] :-> Nothing]
+           (tc [[Int :-> Nothing] :-> Nothing] (fn [f] (f 1)))))
+    ; The L109 function applied to g, a parameter of type [Int :-> Nothing]: g is passed as
+    ; the argument f, so the application type checks.
+    (is (= '[[Int :-> Nothing] :-> Int]
+           (tc [[Int :-> Nothing] :-> Int]
+               (fn [g] ((ann (fn [f] (f 1)) [[Int :-> ?] :-> Int]) g))))))
   (is (= '[Int :-> Int]
          (tc [Int :-> Int] (fn [x] x))))
   (is (tc-err [Int :-> Nothing] (fn [x] x)))

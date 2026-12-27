@@ -64,8 +64,7 @@
 
    {:name "check-test L91"
     :expr '(ann 1 Int)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L222"
@@ -155,14 +154,12 @@
 
    {:name "check-test L140"
     :expr '(ann (id 1) Int)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L160"
     :expr '(app0 (fn [x] x))
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reserved-symbol-test L233"
@@ -201,14 +198,12 @@
 
    {:name "check-test L118"
     :expr '((fn [x] [1 2]) 1)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L148"
     :expr '(app (fn [x] x) 1)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1802"
@@ -235,20 +230,17 @@
 
    {:name "check-test L98"
     :expr '(ann [1 2] (Seq ?))
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L145"
     :expr '(ann (app id 1) Int)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L134"
     :expr '(app (fn [x] [1 2]) 1)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L141"
@@ -277,8 +269,7 @@
 
    {:name "check-test L124"
     :expr '(ann ((fn [x] x) 2) Int)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.1 L1152"
@@ -350,20 +341,17 @@
 
    {:name "check-test L104"
     :expr '(ann (fn [x] 1) [? :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L150"
     :expr '(ann (app (fn [x] x) 1) Int)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L173"
     :expr '(comp (fn [x] x) (fn [x] x))
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-first-order L1799"
@@ -382,8 +370,7 @@
 
    {:name "check-test L111"
     :expr '(ann (fn [x] x) [Int :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "id-cast-test L262"
@@ -425,14 +412,12 @@
 
    {:name "check-test L183"
     :expr '(comp (fn [x] x) (fn [x] (x x)))
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L190"
     :expr '((comp (fn [x] x) (fn [x] x)) 1)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L258"
@@ -461,8 +446,7 @@
 
    {:name "check-test L156"
     :expr '(ann (comp inc inc) [Int :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "eval-test L243"
@@ -473,8 +457,7 @@
 
    {:name "check-test L168"
     :expr '(ann (app0 (fn [x] x)) [Int :-> ?])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-higher-order L1816"
@@ -485,8 +468,7 @@
 
    {:name "check-test L136"
     :expr '(ann (app (fn [x] [1 2]) 1) (Seq ?))
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L255"
@@ -509,14 +491,12 @@
 
    {:name "check-test L162"
     :expr '(ann (app0 (fn [x] x)) [Int :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L165"
     :expr '(ann (app0 (fn [x] x)) [Num :-> Num])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1157"
@@ -528,8 +508,7 @@
 
    {:name "check-test L115"
     :expr '(ann (fn [x] [1 2]) [? :-> (Seq Int)])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a wildcard. The checker binds x to Nothing: the wildcard in the domain is demoted to its lower bound, because nothing constrains x, and the body [1 2] never uses x. The synthesized type [Nothing :-> (Seq Int)] is accepted by the annotation because the wildcard absorbs Nothing (Odersky et al., POPL 2001, §6). No value has type Nothing, so the function cannot be called with any argument: the wildcard resolves to a type that nothing satisfies."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reduce-test L997"
@@ -580,14 +559,12 @@
 
    {:name "check-test L109"
     :expr '(ann (fn [f] (f 1)) [[Int :-> ?] :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? is the return type of the argument f. The checker binds f to [Int :-> Nothing]: the wildcard in f's return type is demoted to its lower bound, Nothing, because nothing constrains what f returns. The synthesized type [[Int :-> Nothing] :-> Int] is accepted by the annotation because the wildcard absorbs Nothing (Odersky et al., POPL 2001, §6). No function returns Nothing, so f cannot be instantiated with any lambda: applying the function to a lambda that returns Int or Str is rejected."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L195"
     :expr '(ann ((comp (fn [x] x) (fn [x] x)) 1) Int)
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L224"
@@ -683,14 +660,12 @@
 
    {:name "check-test L206"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [? :-> Any])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L211"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [? :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
+    :explanation "It type checks. The ? in the annotation is a hole: the synthesized type fills it in, so the wildcard absorbs the synthesized type (Odersky et al., POPL 2001, §6)."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "eval-test L247"
@@ -733,8 +708,7 @@
 
    {:name "check-test L177"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [Int :-> Int])
-    :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks."
+    :explanation "It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L199"
