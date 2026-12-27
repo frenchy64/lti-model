@@ -7,4 +7,5 @@
   :jvm-opts ["-Xss1g"]
   :dependencies [[org.clojure/clojure "1.11.1"]
                  [dorothy "0.0.7"]
-                 [hiccup "1.0.5"]])
+                 [hiccup "1.0.5"]
+                 [cheshire "5.13.0"]])
