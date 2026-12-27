@@ -18,48 +18,48 @@
 (def examples
   [{:name "check-test L93"
     :expr '1
-    :explanation "The number 1 synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The number 1 synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 5}
 
    {:name "check-test L95"
     :expr '[1 2]
-    :explanation "The vector [1 2] of numbers synthesizes its own type: (Seq Int). With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The vector [1 2] of numbers synthesizes its own type: (Seq Int)."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L138"
     :expr '(id 1)
-    :explanation "The application (id 1) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (id 1) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L120"
     :expr '(+ 1 2)
-    :explanation "The application (+ 1 2) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (+ 1 2) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "eval-test L240"
     :expr '(inc 1)
-    :explanation "The application (inc 1) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (inc 1) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "eval-test L241"
     :expr '(+ 1 1)
-    :explanation "The application (+ 1 1) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (+ 1 1) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1793"
     :expr '(+' 1 2)
-    :explanation "The application (+' 1 2) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (+' 1 2) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L143"
     :expr '(app id 1)
-    :explanation "The application (app id 1) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (app id 1) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L217"
     :expr '(mapT inc)
     :explanation "The application (mapT inc) synthesizes its own type: (All [[a :upper
-                 Int] [b :lower Int] r] [[r b :-> r] :-> [r a :-> r]]). With no expected type, the synthesized type is the result; nothing checks it."
+                 Int] [b :lower Int] r] [[r b :-> r] :-> [r a :-> r]])."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L91"
@@ -72,36 +72,35 @@
     :expr '(mapT inc')
     :explanation "The application (mapT inc') synthesizes its own type: (All [a [b
                  :lower Int] r :constraints #{[(IFn [Int :-> Int] [Num :-> Num]) :< [a
-                 :-> b]]}] [[r b :-> r] :-> [r a :-> r]]). With no expected type, the synthesized type is the result; nothing checks it."
+                 :-> b]]}] [[r b :-> r] :-> [r a :-> r]])."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-higher-order L1827"
     :expr '(app0 inc')
     :explanation "The application (app0 inc') synthesizes its own type: (All [a [b
                  :lower Int] :constraints #{[(IFn [Int :-> Int] [Num :-> Num]) :< [a
-                 :-> b]]}] [a :-> b]). With no expected type, the synthesized type
-                 is the result; nothing checks it."
+                 :-> b]]}] [a :-> b])."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reserved-symbol-test L230"
     :expr '(fn [fn] fn)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 1}
 
    {:name "reduce-test L1000"
     :expr '(appid id 0)
-    :explanation "The application (appid id 0) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (appid id 0) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-higher-order L1818"
     :expr '(app inc' 1)
-    :explanation "The application (app inc' 1) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (app inc' 1) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-higher-order L1829"
     :expr '(app2 +' 1 2)
-    :explanation "The application (app2 +' 1 2) synthesizes its own type: Int. With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+    :explanation "The application (app2 +' 1 2) synthesizes its own type: Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L100"
@@ -109,31 +108,31 @@
     :explanation "A function synthesizes a symbolic closure: its type records the body,
                  (fn [x] [1 2]), with an empty environment since it has no free
                  variables. Nothing uses x, so its argument type is left open rather
-                 than fixed. With no expected type, the synthesized type is the result; nothing checks it."
+                 than fixed."
     :type-checks? true :diverges? false :fuel 5}
 
    {:name "check-test L154"
     :expr '(comp inc inc)
     :explanation "The application (comp inc inc) synthesizes its own type: (All [[a
-                 :upper Int] [b :lower Int :upper Int] [c :lower Int]] [a :-> c]). With no expected type, the synthesized type is the result; nothing checks it. With no expected type, the synthesized type is the result; nothing checks it."
+                 :upper Int] [b :lower Int :upper Int] [c :lower Int]] [a :-> c])."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reserved-symbol-test L229"
     :expr '(fn [let] let)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 1}
 
    {:name "reserved-symbol-test L231"
     :expr '(fn [fn*] fn*)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 1}
 
    {:name "reserved-symbol-test L232"
     :expr '(fn [ann] ann)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 1}
 
    {:name "check-test L96"
@@ -145,13 +144,13 @@
    {:name "reserved-symbol-test L234"
     :expr '(let [fn 1] fn)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 5}
 
    {:name "check-test L121"
     :expr '(+ (fn [x] 1) 2)
     :explanation "The checker rejects this: the arguments (Closure {} (fn [x] 1)) Int do
-                 not match what the function [Int Int :-> Int] takes. With no expected type, the synthesized type is the result; nothing checks it."
+                 not match what the function [Int Int :-> Int] takes."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L140"
@@ -163,25 +162,25 @@
    {:name "check-test L160"
     :expr '(app0 (fn [x] x))
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reserved-symbol-test L233"
     :expr '(let [let 1] let)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 5}
 
    {:name "reserved-symbol-test L235"
     :expr '(let [fn* 1] fn*)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 5}
 
    {:name "reserved-symbol-test L236"
     :expr '(let [ann 1] ann)
     :explanation "Reserved names (let, fn, fn*, ann) cannot be bound as variables. These
-                 fail to check: the checker refuses to shadow the special forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 fail to check: the checker refuses to shadow the special forms."
     :type-checks? false :diverges? false :fuel 5}
 
    {:name "fancy-polymorphic-upcast L937"
@@ -189,7 +188,7 @@
     :explanation "Polymorphic functions annotated with more general types: an upcast
                  (All ...) must still be a valid instantiation of the function's
                  inferred type. Sound upcasts check, unsound ones are rejected. Note in
-                 the test: like annotating (Transducer Int Int) With no expected type, the synthesized type is the result; nothing checks it."
+                 the test: like annotating (Transducer Int Int)"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1795"
@@ -203,27 +202,27 @@
    {:name "check-test L118"
     :expr '((fn [x] [1 2]) 1)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L148"
     :expr '(app (fn [x] x) 1)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1802"
     :expr '(+' (ann 1 Num) 2)
     :explanation "Overloaded arithmetic: +' accepts Int or Num. Integers give Int,
                  Num-annotated arguments give Num, and + (Int only) rejects Num
-                 arguments. With no expected type, the synthesized type is the result; nothing checks it."
+                 arguments."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1805"
     :expr '(+' 1 (ann 2 Num))
     :explanation "Overloaded arithmetic: +' accepts Int or Num. Integers give Int,
                  Num-annotated arguments give Num, and + (Int only) rejects Num
-                 arguments. With no expected type, the synthesized type is the result; nothing checks it."
+                 arguments."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1808"
@@ -249,7 +248,7 @@
    {:name "check-test L134"
     :expr '(app (fn [x] [1 2]) 1)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L141"
@@ -267,13 +266,13 @@
    {:name "overload-higher-order L1820"
     :expr '(app inc' (ann 1 Num))
     :explanation "Overloaded functions passed as arguments: the overload is resolved
-                 from the expected function type at each use. With no expected type, the synthesized type is the result; nothing checks it."
+                 from the expected function type at each use."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-higher-order L1831"
     :expr '(app2 +' 1 (ann 2 Num))
     :explanation "Overloaded functions passed as arguments: the overload is resolved
-                 from the expected function type at each use. With no expected type, the synthesized type is the result; nothing checks it."
+                 from the expected function type at each use."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L124"
@@ -286,13 +285,13 @@
     :expr '(fn [x] (fn [z] (z x x)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 5}
 
    {:name "overload-higher-order L1814"
     :expr '(app (fn [x] (+' 1 x)) 2)
     :explanation "Overloaded functions passed as arguments: the overload is resolved
-                 from the expected function type at each use. With no expected type, the synthesized type is the result; nothing checks it."
+                 from the expected function type at each use."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L122"
@@ -334,19 +333,19 @@
    {:name "id-cast-test L303"
     :expr '(let [f (fn [x] x)] (f 1))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L341"
     :expr '(let [f (fn [f] f)] (f f))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-first-order L1796"
     :expr '(+ (ann 1 Num) (ann 2 Num))
     :explanation "The checker rejects this: the arguments Num Num do not match what the
-                 function [Int Int :-> Int] takes. With no expected type, the synthesized type is the result; nothing checks it."
+                 function [Int Int :-> Int] takes."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "check-test L104"
@@ -364,21 +363,21 @@
    {:name "check-test L173"
     :expr '(comp (fn [x] x) (fn [x] x))
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-first-order L1799"
     :expr '(+' (ann 1 Num) (ann 2 Num))
     :explanation "Overloaded arithmetic: +' accepts Int or Num. Integers give Int,
                  Num-annotated arguments give Num, and + (Int only) rejects Num
-                 arguments. With no expected type, the synthesized type is the result; nothing checks it."
+                 arguments."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1187"
     :expr '((fn [x] (fn [z] (z x x))) 1)
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L111"
@@ -396,26 +395,26 @@
    {:name "id-cast-test L308"
     :expr '(let [f (fn [x] x)] ((f f) 1))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "self-application L1066"
     :expr '(let [f (fn [f] (f f))] (f f))
     :explanation "Unannotated self-application, (f f). The checker hits its checking
-                 limit: it cannot type this without a recursive type. With no expected type, the synthesized type is the result; nothing checks it."
+                 limit: it cannot type this without a recursive type."
     :type-checks? false :diverges? false :fuel "100+"}
 
    {:name "reduce-test L1033"
     :expr '(reduce (fn [x y] x) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
                  functions. The checker synthesizes the result type of each
-                 application. With no expected type, the synthesized type is the result; nothing checks it."
+                 application."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "self-application L1064"
     :expr '((fn [f] (f f)) (fn [f] (f f)))
     :explanation "Unannotated self-application, (f f). The checker hits its checking
-                 limit: it cannot type this without a recursive type. With no expected type, the synthesized type is the result; nothing checks it."
+                 limit: it cannot type this without a recursive type."
     :type-checks? false :diverges? false :fuel "100+"}
 
    {:name "check-test L113"
@@ -427,13 +426,13 @@
    {:name "check-test L183"
     :expr '(comp (fn [x] x) (fn [x] (x x)))
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L190"
     :expr '((comp (fn [x] x) (fn [x] x)) 1)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L258"
@@ -469,7 +468,7 @@
    {:name "eval-test L243"
     :expr '((ann (fn [x] x) [Any :-> Any]) 1)
     :explanation "Evaluation of checked forms: the value the form computes. These agree
-                 with the types the checker gives the same forms. With no expected type, the synthesized type is the result; nothing checks it."
+                 with the types the checker gives the same forms."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L168"
@@ -481,7 +480,7 @@
    {:name "overload-higher-order L1816"
     :expr '(app (fn [x] (+' 1 x)) (ann 2 Num))
     :explanation "Overloaded functions passed as arguments: the overload is resolved
-                 from the expected function type at each use. With no expected type, the synthesized type is the result; nothing checks it."
+                 from the expected function type at each use."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L136"
@@ -524,7 +523,7 @@
     :expr '(let [P (fn [x] (fn [z] (z x x)))] P)
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L115"
@@ -554,21 +553,21 @@
     :expr '(reduce (fn [x y] (ann x Num)) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
                  functions. The checker synthesizes the result type of each
-                 application. With no expected type, the synthesized type is the result; nothing checks it."
+                 application."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "reduce-test L1028"
     :expr '(reduce (fn [x y] (ann x Int)) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
                  functions. The checker synthesizes the result type of each
-                 application. With no expected type, the synthesized type is the result; nothing checks it."
+                 application."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1163"
     :expr '(let [P (fn [x] (fn [z] (z x x)))] (P 1))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1765"
@@ -654,7 +653,7 @@
    {:name "id-cast-test L298"
     :expr '(let [f (ann id (All [a] [a :-> a]))] (f 1))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L447"
@@ -673,7 +672,7 @@
     :expr '(let [P (fn [x] (fn [z] (z x x)))] (P (P 1)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "polymorphic-upcast L1780"
@@ -698,7 +697,7 @@
     :expr '((let [a 1] (ann (fn [x] a) [Any :-> Any])) 2)
     :explanation "Evaluation of checked forms: the value the form computes. These agree
                  with the types the checker gives the same forms. Note in the test:
-                 closures With no expected type, the synthesized type is the result; nothing checks it."
+                 closures"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L284"
@@ -710,7 +709,7 @@
    {:name "id-cast-test L896"
     :expr '(let [f (ann id (All [a b] [a :-> b]))] (f 1))
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but (All [a b] [a :-> b]) is expected. With no expected type, the synthesized type is the result; nothing checks it."
+                 but (All [a b] [a :-> b]) is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "reduce-test L1037"
@@ -749,7 +748,7 @@
     :expr '(let [P (fn [x] (fn [z] (z x x)))] (P (P (P 1))))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.5 L1438"
@@ -758,14 +757,14 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. Note in the test: some tests for the above notes With no expected type, the synthesized type is the result; nothing checks it."
+                 constant. Note in the test: some tests for the above notes"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.1 L1181"
     :expr '(let [P (fn [x] (fn [z] (z x x)))] (P (P (P (P 1)))))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "banerjee-test L2063"
@@ -773,7 +772,7 @@
     :explanation "Banerjee's modular, polyvariant closure analysis: a function f is used
                  at two instantiations, so its symbolic closure is applied at each
                  invocation site, and the result is a closure over the unannotated
-                 argument. With no expected type, the synthesized type is the result; nothing checks it."
+                 argument."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L186"
@@ -795,14 +794,14 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. Note in the test: some tests for the above notes With no expected type, the synthesized type is the result; nothing checks it."
+                 constant. Note in the test: some tests for the above notes"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "reduce-test L1003"
     :expr '(reduce (ann (fn [x y] x) [Int Int :-> Int]) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
                  functions. The checker synthesizes the result type of each
-                 application. With no expected type, the synthesized type is the result; nothing checks it."
+                 application."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L292"
@@ -837,7 +836,7 @@
     :expr '((fn [x] (fn [z] (z x x))) ((fn [x] (fn [z] (z x x))) 1))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.4 L1335"
@@ -845,7 +844,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). Note in the test: inline P With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x)). Note in the test: inline P"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L920"
@@ -860,7 +859,7 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. Note in the test: some tests for the above notes With no expected type, the synthesized type is the result; nothing checks it."
+                 constant. Note in the test: some tests for the above notes"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L910"
@@ -874,7 +873,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L451"
@@ -920,7 +919,7 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. Note in the test: example 3.5 starts here With no expected type, the synthesized type is the result; nothing checks it."
+                 constant. Note in the test: example 3.5 starts here"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L977"
@@ -949,7 +948,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "reduce-test L1009"
@@ -959,7 +958,7 @@
              [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
                  functions. The checker synthesizes the result type of each
-                 application. With no expected type, the synthesized type is the result; nothing checks it."
+                 application."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1200"
@@ -967,7 +966,7 @@
              ((fn [x] (fn [z] (z x x))) ((fn [x] (fn [z] (z x x))) 1)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "reduce-test L1016"
@@ -977,7 +976,7 @@
              [(ann 1 Num) 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
                  functions. The checker synthesizes the result type of each
-                 application. With no expected type, the synthesized type is the result; nothing checks it."
+                 application."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1242"
@@ -985,7 +984,7 @@
              (let [P (fn [x] (fn [z] (z x x)))] (comp P P)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.4 L1347"
@@ -996,7 +995,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L811"
@@ -1005,7 +1004,7 @@
                         (All [a b c] [a b :-> [[a b :-> c] :-> c]]))]
              pair)
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.4 L1301"
@@ -1014,7 +1013,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.1 L1251"
@@ -1022,7 +1021,7 @@
              (let [P (fn [x] (fn [z] (z x x)))] (comp (comp P P) P)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "giannini-rocca-term L1560"
@@ -1030,7 +1029,7 @@
              ((fn [x] (fn [y] ((y (x I)) (x K)))) D))
     :explanation "A term from Giannini and Rocca, 'Characterization of typings in
                  polymorphic type discipline', with no higher-order polymorphic type.
-                 The checker either finds its type or hits its limit. With no expected type, the synthesized type is the result; nothing checks it."
+                 The checker either finds its type or hits its limit."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.5 L1474"
@@ -1040,7 +1039,7 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. With no expected type, the synthesized type is the result; nothing checks it."
+                 constant."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.1 L1260"
@@ -1048,7 +1047,7 @@
              (let [P (fn [x] (fn [z] (z x x)))] (comp (comp (comp P P) P) P)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1211"
@@ -1057,7 +1056,7 @@
                ((fn [x] (fn [z] (z x x))) ((fn [x] (fn [z] (z x x))) 1))))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.4 L1310"
@@ -1067,7 +1066,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.1 L1269"
@@ -1076,7 +1075,7 @@
                (comp (comp (comp (comp P P) P) P) P)))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "giannini-rocca-term L1585"
@@ -1100,7 +1099,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "giannini-rocca-term L1597"
@@ -1135,7 +1134,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.5 L1489"
@@ -1147,7 +1146,7 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. With no expected type, the synthesized type is the result; nothing checks it."
+                 constant."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "giannini-rocca-term L1623"
@@ -1169,7 +1168,7 @@
              (let [compute (Y (fn [f x] (+ 1 (f x))))] (compute 1)))
     :explanation "The Y combinator recurses through self-application. Without
                  annotations the checker cannot finish, so it hits its checking limit:
-                 it gives up instead of looping. Note in the test: hits checking limit With no expected type, the synthesized type is the result; nothing checks it."
+                 it gives up instead of looping. Note in the test: hits checking limit"
     :type-checks? false :diverges? false :fuel "100+"}
 
    {:name "giannini-rocca-term L1746"
@@ -1178,7 +1177,7 @@
                (GR (fn [_] (fn [_] 42)))))
     :explanation "A term from Giannini and Rocca, 'Characterization of typings in
                  polymorphic type discipline', with no higher-order polymorphic type.
-                 The checker either finds its type or hits its limit. With no expected type, the synthesized type is the result; nothing checks it."
+                 The checker either finds its type or hits its limit."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L616"
@@ -1188,7 +1187,7 @@
                  fst (fn [p] (p (fn [x y] x)))]
              (fst (pair 1 2)))
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "id-cast-test L847"
@@ -1197,7 +1196,7 @@
                         (All [a b c] [a b :-> [[a b :-> c] :-> c]]))]
              (let [x1 (fn [y] (pair y y))] (x1 (fn [x] x))))
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "giannini-rocca-term L1666"
@@ -1243,7 +1242,7 @@
                  ((fn [x] (fn [z] (z x x))) ((fn [x] (fn [z] (z x x))) 1)))))
     :explanation "Kanellakis & Mitchell (POPL 1989), Example 3.1: composing
                  lambda-encoded pairs without let. The symbolic closure types grow
-                 linearly, because their environments grow linearly. With no expected type, the synthesized type is the result; nothing checks it."
+                 linearly, because their environments grow linearly."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "giannini-rocca-term L1636"
@@ -1291,7 +1290,7 @@
     :explanation "Kanellakis & Mitchell, Example 3.4: the same pairs composed with let.
                  The printed type grows linearly with the nested symbolic closure
                  environments, while the closure's expression stays the constant (fn
-                 [z] (z x x)). With no expected type, the synthesized type is the result; nothing checks it."
+                 [z] (z x x))."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "id-cast-test L457"
@@ -1315,7 +1314,7 @@
                  where ML's printed types grow doubly exponentially. Symbolic closure
                  environments share structure (a DAG), so the printed type grows
                  exponentially with one level, while the closure expression stays
-                 constant. With no expected type, the synthesized type is the result; nothing checks it."
+                 constant."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L504"
@@ -1360,7 +1359,7 @@
                      (let [g1 (g 1)] (let [g2 (g1 1)] (inc (g2 (inc (f 1)))))))))))
     :explanation "A term from Giannini and Rocca, 'Characterization of typings in
                  polymorphic type discipline', with no higher-order polymorphic type.
-                 The checker either finds its type or hits its limit. With no expected type, the synthesized type is the result; nothing checks it."
+                 The checker either finds its type or hits its limit."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L480"
@@ -1433,7 +1432,7 @@
                (fn [y]
                  (fn [x'] (fn [y'] (fn [x] (fn [y] (fn [x'] (fn [y'] 1)))))))))
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L368"
@@ -1448,7 +1447,7 @@
                  (fn [x']
                    (fn [y'] (fn [x] (fn [y] (fn [x'] (fn [y'] (fn [i] i))))))))))
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L414"
@@ -1477,7 +1476,7 @@
                    (let [x4 #(x3 (x3 %))]
                      (fst (fst (fst (fst (fst (fst (fst (fst (x4 1))))))))))))))
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. With no expected type, the synthesized type is the result; nothing checks it."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L392"
