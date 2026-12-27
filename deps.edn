@@ -7,9 +7,16 @@
  {;; The scratchpad holds experiment namespaces (see CLAUDE.md); it is gitignored.
   :scratchpad {:extra-paths ["scratchpad"]}
 
-  ;; The test sources, for script/test.
+  ;; The test sources, for script/test and script/repl.
   :test {:extra-paths ["test"]
          :jvm-opts ["-Xss1g"]}
+
+  ;; Discovers and runs the tests in test/ (namespaces ending in -test), as typedclojure does.
+  :cognitect-test-runner
+  {:extra-deps {io.github.cognitect-labs/test-runner
+                {:git/tag "v0.5.1" :git/sha "dfb30dd6605cb6c0efc275e1df1736f6e90d4d73"}}
+   :main-opts ["-m" "cognitect.test-runner"]
+   :exec-fn cognitect.test-runner.api/test}
 
   ;; The nREPL client and server, used by script/repl. The language server
   ;; (lti-model.lsp.nrepl) runs inside this nREPL.
