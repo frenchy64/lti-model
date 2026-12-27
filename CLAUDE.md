@@ -8,11 +8,13 @@ Evaluate code in the running system with:
 bb repl --connect "localhost:$(cat .nrepl-port)" -e '(...)'
 ```
 
-For longer code, put it in a file in the scratchpad and pass `-e "$(cat file.clj)"`.
+For longer code, put it in a file in `./scratchpad` and pass `-e "$(cat scratchpad/file.clj)"`.
 
 ## Experimenting with files
 
-The project's `src` and `test` directories are on the running REPL's classpath, but the scratchpad is not. To try code from a file, `load-file` it in the REPL, for example `(load-file "/path/to/scratchpad/experiment.clj")`, instead of evaluating everything with `-e`.
+`./scratchpad` is on the classpath of the running REPL (`:source-paths` in `project.clj`). Put experiment namespaces there and `require` them from the REPL, instead of evaluating everything with `-e`. For example, `scratchpad/my/experiment.clj` is `my.experiment`. The directory is gitignored.
+
+Restart the REPL after changing `project.clj`, since the classpath is fixed when it starts.
 
 - Keep namespaces well contained so they do not clash with the project's own namespaces or with each other. Use a distinctive prefix, such as `scratch.<topic>`.
 - Avoid global side effects that change the behaviour of the project's tests, which run in the same JVM as the REPL.
