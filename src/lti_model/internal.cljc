@@ -443,6 +443,8 @@
     (check env e opts)))
 
 ;assumes form is well-typed
-(defn eval-form [form]
-  (binding [*ns* (the-ns 'lti-model.internal-eval)]
-    (eval form)))
+(defn eval-form
+  ([form] (eval-form form nil))
+  ([form opts]
+   (binding [*ns* (the-ns 'lti-model.internal-eval)]
+     (lti-model.internal-eval/eval-with-opts form opts))))

@@ -3,7 +3,7 @@
             [lti-model.repl.run :as run]))
 
 (deftest check-and-eval-test
-  (let [r (run/check-and-eval '(inc 1))]
+  (let [r (run/check-and-eval '(inc 1) run/type-opts)]
     (is (= "Int" (:type r)))
     (is (= 2 (:value r)))))
 

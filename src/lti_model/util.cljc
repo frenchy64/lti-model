@@ -9,15 +9,22 @@
   #?(:clj (Exception. ^String msg)
      :scittle (js/Error. msg)))
 
+(defn- throw-interrupted! []
+  (throw #?(:clj (InterruptedException. "Type checking interrupted")
+            :scittle (js/Error. "Type checking interrupted"))))
+
 (defn check-interrupt!
-  "Throws InterruptedException if the current thread has been interrupted,
-   so long-running type checks can be cancelled (e.g. from the REPL with
-   `Thread/interrupt`). Does not clear the interrupt flag."
-  []
-  #?(:clj (when (.isInterrupted (Thread/currentThread))
-            (throw (InterruptedException. "Type checking interrupted")))
-     ;; Scittle runs in one thread that cannot be interrupted, so this is a no-op there.
-     :scittle nil))
+  "Throws if the work should stop: when the interrupt flag in opts (the
+   :lti-model/interrupt volatile!) is true, or on the JVM when the current thread has
+   been interrupted (e.g. from the REPL with `Thread/interrupt`). Does not clear the
+   flag or the thread's interrupt status. Scittle runs in one thread, so there only
+   the flag applies."
+  ([] (check-interrupt! nil))
+  ([opts]
+   #?(:clj (when (.isInterrupted (Thread/currentThread))
+             (throw-interrupted!)))
+   (when-let [flag (:lti-model/interrupt opts)]
+     (when @flag (throw-interrupted!)))))
 
 (defmacro handle-type-error [f & body]
   `(try (do ~@body)

@@ -7,12 +7,39 @@
                          ])
   (:require [lti-model.util :as u]))
 
-; Each op polls for thread interrupts, so an evaluation can be cancelled.
-(clojure.core/defmacro ann [e t] `(do (u/check-interrupt!) ~e))
-(def app (fn [f x] (u/check-interrupt!) (clojure.core/apply f [x])))
+; Each op takes the opts of the evaluation first, and polls its interrupt flag
+; (see u/check-interrupt!), so an evaluation can be cancelled. eval-with-opts
+; binds the ops to the opts of the evaluation; the unprefixed names are the same
+; ops with no opts (no flag).
+(defn app-with [opts f x] (u/check-interrupt! opts) (clojure.core/apply f [x]))
+(defn app0-with [opts f] (u/check-interrupt! opts) (f))
+(defn app2-with [opts f x y] (u/check-interrupt! opts) (clojure.core/apply f [x y]))
+(defn id-with [opts x] (u/check-interrupt! opts) (clojure.core/identity x))
+(defn mapT-with [opts f] (u/check-interrupt! opts) (map f))
+(defn intoT-with [opts to xform from] (u/check-interrupt! opts) (clojure.core/into to xform from))
+
+; (ann e t) checks the interrupt flag, then evaluates e. It expands to a reference
+; to the opts that eval-with-opts binds as __opts.
+(clojure.core/defmacro ann [e t] `(do (u/check-interrupt! ~'__opts) ~e))
+
+(def app (partial app-with nil))
 (def appid app)
-(def app0 (fn [f] (u/check-interrupt!) (f)))
-(def app2 (fn [f x y] (u/check-interrupt!) (clojure.core/apply f [x y])))
-(def id (fn [x] (u/check-interrupt!) (clojure.core/identity x)))
-(def mapT (fn [f] (u/check-interrupt!) (map f)))
-(def intoT (fn [to xform from] (u/check-interrupt!) (clojure.core/into to xform from)))
+(def app0 (partial app0-with nil))
+(def app2 (partial app2-with nil))
+(def id (partial id-with nil))
+(def mapT (partial mapT-with nil))
+(def intoT (partial intoT-with nil))
+
+(defn eval-with-opts
+  "Evaluates form in this namespace, with the ops bound to opts."
+  [form opts]
+  (let [f (eval `(fn [~'__opts]
+                   (let [~'app (partial app-with ~'__opts)
+                         ~'appid (partial app-with ~'__opts)
+                         ~'app0 (partial app0-with ~'__opts)
+                         ~'app2 (partial app2-with ~'__opts)
+                         ~'id (partial id-with ~'__opts)
+                         ~'mapT (partial mapT-with ~'__opts)
+                         ~'intoT (partial intoT-with ~'__opts)]
+                     ~form)))]
+    (f opts)))
