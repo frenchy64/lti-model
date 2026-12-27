@@ -1,6 +1,6 @@
 (ns lti-model.lsp.stdio
   "Runs the language server over stdin and stdout, with LSP's Content-Length framing and JSON.
-   Runs under babashka (script/lti-lsp) and on the JVM (lein run -m lti-model.lsp.stdio).
+   Runs under babashka (script/lti-lsp) and on the JVM (clojure -M -m lti-model.lsp.stdio).
 
    Logs go to stderr. Only framed messages go to stdout."
   (:require [cheshire.core :as json]

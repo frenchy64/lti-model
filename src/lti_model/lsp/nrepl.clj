@@ -66,7 +66,7 @@
   (let [expected (str (fs/path (System/getProperty "user.dir") ".nrepl-port"))
         text (str "lti-model lsp: no .nrepl-port found. Expected it at " expected
                   " (searched that directory and its parents). Start a REPL in your project"
-                  " (for example: lein repl) and restart the language server.")]
+                  " (for example: script/repl) and restart the language server.")]
     (binding [*out* *err*]
       (println text))
     ;; Read the client's first request so we can answer it. An error response to

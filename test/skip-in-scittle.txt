@@ -1,5 +1,5 @@
 # Test files that Scittle (script/test-scittle) skips. They run the checker over many cases and
-# are too slow there. They still run under babashka and on the JVM (lein test).
+# are too slow there. They still run under babashka and on the JVM (script/test).
 # Paths are relative to test/.
 lti_model/core_test.cljc
 lti_model/examples_test.cljc

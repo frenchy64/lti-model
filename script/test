@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Runs the JVM test suite with the cognitect test runner, which finds every namespace
+# ending in -test under test/ (.clj and .cljc).
+# Usage: script/test [runner-args ...]
+#   With no arguments, runs all tests. Pass --namespace ns (repeatable) to run only some,
+#   e.g. script/test --namespace lti-model.repl.editor-test
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+clojure -M:test:cognitect-test-runner "$@"

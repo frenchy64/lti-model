@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Starts an interactive nREPL for the project, with the scratchpad on the classpath.
+# Usage: script/repl
+# The server writes .nrepl-port in the repo root, which bb repl --connect and
+# script/lti-lsp read. Stop it with Ctrl-C.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+exec clojure -M:nREPL:test:scratchpad:nREPL-runner "$@"

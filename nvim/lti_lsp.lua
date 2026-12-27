@@ -1,7 +1,7 @@
 -- lti-model language server for Neovim 0.11+.
 -- Add this to your init.lua, or run `:luafile nvim/lti_lsp.lua` to try it.
 -- The server is script/lti-lsp in the repository root. It connects to the project's running
--- nREPL (.nrepl-port), so start one first.
+-- nREPL (.nrepl-port), so start one first (script/repl).
 
 -- Recognise *.lti files as the `lti` filetype.
 vim.filetype.add({ extension = { lti = "lti" } })

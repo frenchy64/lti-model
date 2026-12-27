@@ -18,15 +18,15 @@ palette. Each `?` is a hole to fill before the form runs. The tree operations ar
 type checks each top-level form as the REPL does, without evaluating it, and publishes the
 type of each well-typed form, or the error of each ill-typed one. Point your editor's LSP
 client at `script/lti-lsp`. It runs under babashka; on the JVM, run
-`lein run -m lti-model.lsp.stdio`.
+`clojure -M -m lti-model.lsp.stdio`.
 
 The server core, `lti-model.lsp.server`, has no transport and is written in `.cljc`, so the
 same code can later run in the browser.
 
 ## Neovim
 
-The server runs inside your project's running nREPL, so start one first (for example `lein repl`
-in the repo root). It writes `.nrepl-port`, which `script/lti-lsp` reads. Then load
+The server runs inside your project's running nREPL, so start one first (`script/repl` in the
+repo root). It writes `.nrepl-port`, which `script/lti-lsp` reads. Then load
 `nvim/lti_lsp.lua` from your `init.lua` (or run `:luafile nvim/lti_lsp.lua` to try it). It
 needs Neovim 0.11 or later, and maps `*.lti` files to the `lti` filetype.
 
