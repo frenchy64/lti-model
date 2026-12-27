@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Serves the Scittle web app in web/ over HTTP, using babashka.
+# Usage: script/web [port]   (default 1341)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+exec bb web "$@"
