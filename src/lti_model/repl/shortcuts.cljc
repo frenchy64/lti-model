@@ -1,6 +1,7 @@
 (ns lti-model.repl.shortcuts
   "Alt-<letter> templates. A `|` in a template marks where the cursor goes."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            #?@(:scittle [[goog.string :refer [format]]])))
 
 (def shortcuts
   [[\a "app"    "(app |inc 1)"                     "apply a function to an argument"]

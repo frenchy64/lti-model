@@ -1307,7 +1307,7 @@
                            _ (assert (= 2 (count args)) "Not enough arguments to 'ann'")]
                        (list 'ann (visit-annotations f env e')
                              (f at)))
-                 let (throw (Exception. "Can only visit internal language"))
+                 let (throw (u/make-exception "Can only visit internal language"))
                  (fn fn*) (let [[plist body & more] args
                                 _ (when more
                                     (throw (ex-info (str "Extra arguments to 'fn': " more)
@@ -1479,7 +1479,7 @@
                         (count e2)))
                 (doall (map #(merge-TypeCases %&) e1 e2))
 
-                :else (throw (Exception. (str "Cannot unify fn cases: " e1 " " e2)))
+                :else (throw (u/make-exception (str "Cannot unify fn cases: " e1 " " e2)))
                 ))
             es)))
 

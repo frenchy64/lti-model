@@ -1,5 +1,5 @@
 (ns lti-model.repl.forms-test
-  (:require [clojure.test :refer :all]
+  (:require [#?(:clj clojure.test :scittle lti-model.testing) :refer :all]
             [lti-model.repl.forms :as forms]))
 
 (deftest read-forms-test

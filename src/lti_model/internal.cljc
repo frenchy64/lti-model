@@ -251,7 +251,7 @@
   ([t opts] (fully-resolve-type t #{} opts))
   ([t seen opts]
    (let [_ (when (seen t)
-             (throw (Exception. (str "Infinite type detected: "
+             (throw (u/make-exception (str "Infinite type detected: "
                                      (unparse-type t opts)))))]
      (if (resolvable? t)
        (recur (resolve-type t opts) (conj seen t) opts)
@@ -398,7 +398,7 @@
     ((every-pred seq? seq) e)
              (let [[op & args] e]
                (case op
-                 fn (throw (Exception. (str "Function requires annotation: " e)))
+                 fn (throw (u/make-exception (str "Function requires annotation: " e)))
                  ann (let [[e' at & more] args
                            _ (when more
                                (throw (ex-info (str "Extra arguments to 'ann': " more)

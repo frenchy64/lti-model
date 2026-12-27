@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Serves the Scittle web app in web/ over HTTP, using babashka.
 # Usage: script/web [port]   (default 1341)
+# The app needs the Scittle release in web/js/ and the sources under web/src/.
+# Run script/web-fetch-scittle once to get the release; web/src is linked here.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+[ -e web/src ] || ln -s ../src web/src
+[ -f web/js/scittle.js ] || { echo "Missing web/js/scittle.js: run script/web-fetch-scittle" >&2; exit 1; }
 
 exec bb web "$@"

@@ -1,5 +1,5 @@
 (ns lti-model.repl.run-test
-  (:require [clojure.test :refer :all]
+  (:require [#?(:clj clojure.test :scittle lti-model.testing) :refer :all]
             [lti-model.repl.run :as run]))
 
 (deftest check-and-eval-test

@@ -24,27 +24,8 @@
             [lti-model.repl.input :as input]
             [lti-model.repl.keys :as keys]
             [lti-model.repl.run :as run]
-            [lti-model.repl.shortcuts :as sc]
+            [lti-model.repl.commands :refer [run-command!]]
             [lti-model.repl.term :as term]))
-
-(defn- elab-status [] (str "Elaboration display " (if @run/show-elab? "on" "off") "."))
-
-(defn run-command!
-  "Runs a command line such as \":types\". Returns :continue."
-  [cmd]
-  (let [[name arg] (str/split (str/trim cmd) #"\s+" 2)]
-    (case name
-      (":help" ":h") (help/print-help!)
-      ":shortcuts" (term/print-line! (sc/shortcuts-text))
-      ":types" (term/print-line! (help/types-text))
-      ":elab" (do (case arg
-                    nil (swap! run/show-elab? not)
-                    "on" (reset! run/show-elab? true)
-                    "off" (reset! run/show-elab? false)
-                    (term/print-line! "Usage: :elab [on|off]"))
-                  (term/print-line! (elab-status)))
-      (term/print-line! (str "Unknown command " cmd ". Try :help.")))
-    :continue))
 
 (defn -main
   "Runs the REPL on the terminal until the user quits. Returns :reload if the user

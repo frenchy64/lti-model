@@ -3,23 +3,31 @@
 
 (def type-error-kw ::type-error)
 
+(defn make-exception
+  "A new exception with message msg (a Java Exception on the JVM, a js/Error in Scittle)."
+  [msg]
+  #?(:clj (Exception. ^String msg)
+     :scittle (js/Error. msg)))
+
 (defn check-interrupt!
   "Throws InterruptedException if the current thread has been interrupted,
    so long-running type checks can be cancelled (e.g. from the REPL with
    `Thread/interrupt`). Does not clear the interrupt flag."
   []
-  (when (.isInterrupted (Thread/currentThread))
-    (throw (InterruptedException. "Type checking interrupted"))))
+  #?(:clj (when (.isInterrupted (Thread/currentThread))
+            (throw (InterruptedException. "Type checking interrupted")))
+     ;; Scittle runs in one thread that cannot be interrupted, so this is a no-op there.
+     :scittle nil))
 
 (defmacro handle-type-error [f & body]
   `(try (do ~@body)
-        (catch clojure.lang.ExceptionInfo e# 
+        (catch #?(:clj clojure.lang.ExceptionInfo :scittle :default) e# 
           (if (type-error-kw (ex-data e#))
             (~f e#)
             (throw e#)))))
 
 (defmacro throws-type-error? [e]
-  `(handle-type-error (fn [^Exception e#]
+  `(handle-type-error (fn [e#]
                         ;(println (.getMessage e#))
                         true)
      (do ~e
@@ -594,14 +602,14 @@
   {:post [(Type? %)]}
   (or (get env e)
       (constant-type e)
-      (throw (Exception. (str "Bad symbol: " e)))))
+      (throw (make-exception (str "Bad symbol: " e)))))
 
 (defn type-for-value [e]
   {:post [(Type? %)]}
   (cond
     (integer? e) -Int
     (string? e) -Str
-    :else (throw (Exception. (str "Bad value: " e)))))
+    :else (throw (make-exception (str "Bad value: " e)))))
 
 (defn expected-error-with [msg t P e unparse-type]
   (throw (ex-info
@@ -642,7 +650,7 @@
     (Union? s)        (every? #(subtype? % t) (:types s))
     (Intersection? s) (boolean (some #(subtype? % t) (:types s)))
     (Union? t)        (boolean (some #(subtype? s %) (:types t)))
-    :else (throw (Exception. "impossible"))))
+    :else (throw (make-exception "impossible"))))
 
 (defn subtype-Fn?-with [s t subtype?]
   {:pre [(Fn? s)

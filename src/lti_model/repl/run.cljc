@@ -6,7 +6,7 @@
             [lti-model.repl.forms :as forms]
             [lti-model.repl.term :refer [esc colors reset-color]]
             [lti-model.util :as u])
-  (:import [java.io StringWriter]))
+  #?(:clj (:import [java.io StringWriter])))
 
 (def type-opts lti/default-opts)
 
@@ -14,11 +14,20 @@
   "Whether results show the elaborated form (toggled by :elab)."
   (atom false))
 
+(defn- check-quietly
+  "Runs the type checker with its stray debug prints discarded."
+  [form]
+  #?(:clj (binding [*out* (StringWriter.)] ; the checker has stray debug prints
+            (lti/check-form (lti/parse-type '? type-opts) {} form type-opts))
+     :scittle (let [result (volatile! nil)]
+                (with-out-str
+                  (vreset! result (lti/check-form (lti/parse-type '? type-opts) {} form type-opts)))
+                @result)))
+
 (defn check-and-eval
   "Type checks and then evaluates one form. Returns {:type :value :elab} or throws."
   [form]
-  (let [r (binding [*out* (StringWriter.)] ; the checker has stray debug prints
-            (lti/check-form (lti/parse-type '? type-opts) {} form type-opts))
+  (let [r (check-quietly form)
         t (lti/unparse-type (u/ret-t r) type-opts)
         v (lti/eval-form form)]
     {:type (pr-str t) :elab (u/ret-e r) :value v}))
@@ -28,7 +37,7 @@
   [form]
   (try
     (check-and-eval form)
-    (catch Throwable e
+    (catch #?(:clj Throwable :scittle :default) e
       {:error (or (ex-message e) (str e))})))
 
 (defn show-result! [{:keys [type elab value error]}]
@@ -56,5 +65,5 @@
           (show-result! r)
           (when-not (:error r)
             (recur (rest fs))))))
-    (catch Exception e
+    (catch #?(:clj Exception :scittle :default) e
       (show-result! {:error (or (ex-message e) (str e))}))))
