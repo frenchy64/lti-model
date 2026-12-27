@@ -1,8 +1,17 @@
 {:paths ["src"]
+ :deps {io.github.babashka/http-server
+        {:git/sha "cec01d1fbbdc5e71d8b548907db330fc7956629e"}}
  :tasks
  {;; The interactive REPL for the external language (see script/lti-repl).
   ;; Named lti-repl, not repl: `bb repl` is babashka's own nREPL client.
   ;; Exits with status 75 when the user types :reload; script/lti-repl starts it again.
   lti-repl {:requires ([lti-model.repl])
             :task (when (= :reload (lti-model.repl/-main))
-                    (System/exit 75))}}}
+                    (System/exit 75))}
+
+  ;; Serves the Scittle web app in web/ (see script/web).
+  web {:requires ([babashka.http-server :as http])
+       :task (let [port (or (some-> (first *command-line-args*) parse-long) 1341)]
+               (http/serve {:port port :dir "web"})
+               (println (str "Serving web/ at http://localhost:" port))
+               (deref (promise)))}}}

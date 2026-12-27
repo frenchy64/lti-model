@@ -1,5 +1,5 @@
 (ns lti-model.internal-test
-  (:require [clojure.test :refer :all]
+  (:require [#?(:clj clojure.test :scittle lti-model.testing) :refer :all]
             [clojure.pprint :refer [pprint]]
             [clojure.walk :as walk]
             [lti-model.util :as u]
@@ -9,8 +9,8 @@
   `(unparse-type (u/ret-t (check-form {} '~e {})) {}))
 
 (defmacro tc-err [e]
-  `(u/handle-type-error (fn [^Exception e#]
-                          (println (.getMessage e#))
+  `(u/handle-type-error (fn [e#]
+                          (println (ex-message e#))
                           true)
      (do (tc ~e)
          false)))
@@ -26,7 +26,11 @@
   (is (= 'Int (tc 1)))
   (is (= 'Str (tc "a")))
   (is (= '(Seq Str) (tc ["a"])))
-  (is (= '(Seq (U Int Str)) (tc ["a" 1])))
+  ;; Union members may print in either order (set iteration order differs between JVM and JS).
+  (is (let [t (tc ["a" 1])]
+        (and (= 'Seq (first t))
+             (= 'U (first (second t)))
+             (= #{'Int 'Str} (set (rest (second t)))))))
   (is (= '(Seq (U Int Str)) (tc [1 "a"])))
   (is (= '(Seq Int) (tc [1 2])))
   (is (= 'Int (tc (ann 1 Int))))

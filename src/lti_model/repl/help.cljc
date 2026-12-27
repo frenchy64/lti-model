@@ -2,7 +2,8 @@
   "The text the REPL prints for its welcome, :help, and :types."
   (:require [clojure.string :as str]
             [lti-model.core :as lti]
-            [lti-model.repl.term :as term]))
+            [lti-model.repl.term :as term]
+            #?@(:scittle [[goog.string :refer [format]]])))
 
 (def welcome
   (str/join
@@ -24,8 +25,9 @@
      "recursion. In an (ann e T), ? means \"infer this part\".",
      "",
      "Commands: :help  :shortcuts  :types  :elab [on|off]  :reload  :quit",
-     "Ctrl-C clears the line. Ctrl-D quits on an empty line.",
-     "Up/Down recall earlier forms. Enter adds a line while a form is unfinished."]))
+     #?@(:clj ["Ctrl-C clears the line. Ctrl-D quits on an empty line."
+               "Up/Down recall earlier forms. Enter adds a line while a form is unfinished."]
+         :scittle ["Enter runs a finished form; Shift-Enter adds a line. Up/Down recall earlier forms."])]))
 
 (defn types-text []
   (str/join

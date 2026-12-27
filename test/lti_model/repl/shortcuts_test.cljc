@@ -1,5 +1,5 @@
 (ns lti-model.repl.shortcuts-test
-  (:require [clojure.test :refer :all]
+  (:require [#?(:clj clojure.test :scittle lti-model.testing) :refer :all]
             [clojure.string :as str]
             [lti-model.repl.shortcuts :as sc]))
 

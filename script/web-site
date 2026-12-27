@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Assembles the static site for GitHub Pages into _site/ (git-ignored):
+# the page, the browser app, the language sources, and the pinned Scittle release.
+# Usage: script/web-site [out-dir]   (default _site)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+out="${1:-_site}"
+rm -rf "$out"
+mkdir -p "$out"
+cp -r web/index.html web/app "$out/"
+cp -r src "$out/src"
+touch "$out/.nojekyll"
+script/web-fetch-scittle "$out/js"
+echo "Built $out/"

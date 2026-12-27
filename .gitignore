@@ -13,3 +13,10 @@ pom.xml.asc
 .*swp
 .*swo
 .cpcache
+/scratch/
+/scratchpad/
+# Scittle web app: downloaded at deploy time (see .github/workflows/pages.yml),
+# and web/src links to ../src for local serving (script/web creates it).
+/web/js/
+/web/src
+/_site/

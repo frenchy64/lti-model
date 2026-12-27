@@ -338,7 +338,7 @@
          (not= -wild s)
          (not= -wild t)]
    :post [(boolean? %)]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   ;(prn "subtype?")
   ;(prn "s" (unparse-type s))
   ;(prn "t" (unparse-type t))
@@ -396,7 +396,7 @@
          (u/Type? t)
          (u/Type? P)]
    :post [((some-fn nil? u/Type?) %)]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   ;(prn "match-dir" dir)
   ;(prn "t" (unparse-type t))
   ;(prn "P" (unparse-type P))
@@ -857,7 +857,7 @@
 
 (defn process-delays [c opts]
   {:pre [c]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   (let [process-delay (fn [c {:keys [V X lower upper] :as dly}]
                         {:pre [c
                                (or (empty? (set/intersection (fv lower) X))
@@ -1194,7 +1194,7 @@
               (and (map? %)
                    (u/Type? (:rng-t %))
                    (u/Type? (:interface %))))]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   ;(prn "solve-app" (:op cop))
   ;(prn "cop" (unparse-type cop))
   ;(prn "P" (unparse-type P))
@@ -1307,7 +1307,7 @@
                            _ (assert (= 2 (count args)) "Not enough arguments to 'ann'")]
                        (list 'ann (visit-annotations f env e')
                              (f at)))
-                 let (throw (Exception. "Can only visit internal language"))
+                 let (throw (u/make-exception "Can only visit internal language"))
                  (fn fn*) (let [[plist body & more] args
                                 _ (when more
                                     (throw (ex-info (str "Extra arguments to 'fn': " more)
@@ -1327,7 +1327,7 @@
 ; dirty-tree-walk expression e and resolve symbolic closures
 (defn resolve-symbolic-closures [closure-cache e opts]
   {:pre [(map? closure-cache)]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   ;postwalk because suggested-annotation-for-closure already traverses its result
   ; to resolve closures, and so we can also simplify TypeCase types
   (walk/postwalk (fn [e]
@@ -1479,7 +1479,7 @@
                         (count e2)))
                 (doall (map #(merge-TypeCases %&) e1 e2))
 
-                :else (throw (Exception. (str "Cannot unify fn cases: " e1 " " e2)))
+                :else (throw (u/make-exception (str "Cannot unify fn cases: " e1 " " e2)))
                 ))
             es)))
 
@@ -1493,7 +1493,7 @@
   {:pre [(u/Type? P-interface)
          (Closure? clos)]
    :post [(u/Result? %)]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   ;(prn "checking closure " (:expr clos) "at" (unparse-type P-interface))
   (let [_ (when-not (u/IFn? P-interface)
             (throw (ex-info (str "Expected function type annotation for function" (:expr clos)
@@ -1569,7 +1569,7 @@
   {:pre [(u/Type? P)
          (map? env)]
    :post [(u/Result? %)]}
-  (u/check-interrupt!)
+  (u/check-interrupt! opts)
   (cond
     ; locals shadow globals
     (symbol? e) (let [t (type-for-symbol env e)
@@ -1734,9 +1734,13 @@
     :else (assert nil (str "Bad expression in check: " (pr-str e)))))
 
 ;assumes form is well-typed
-(defn eval-form [form]
-  (binding [*ns* (the-ns 'lti-model.external-eval)]
-    (eval form)))
+(defn eval-form
+  "Evaluates form in the external language. The interrupt flag in opts is checked by
+   each op (see u/check-interrupt!)."
+  ([form] (eval-form form default-opts))
+  ([form opts]
+   (binding [*ns* (the-ns 'lti-model.external-eval)]
+     (lti-model.external-eval/eval-with-opts form opts))))
 
 (comment
   (check-form -Int {} 1 default-opts)

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Downloads the Scittle release (scittle.js and scittle.pprint.js) from npm via
+# jsDelivr. The version is in script/scittle.version unless given as an argument.
+# Usage: script/web-fetch-scittle [dest-dir] [version]
+#   dest-dir defaults to web/js (git-ignored).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+dest="${1:-web/js}"
+version="${2:-$(cat script/scittle.version)}"
+base="https://cdn.jsdelivr.net/npm/scittle@${version}/dist"
+
+mkdir -p "$dest"
+for f in scittle.js scittle.pprint.js; do
+  curl -sfL -o "$dest/$f" "$base/$f"
+done
+echo "Fetched Scittle $version into $dest/"
