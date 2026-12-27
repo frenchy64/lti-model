@@ -4,7 +4,9 @@
 
      :expr          the expression, as a form
      :name          the test it comes from, and its line in that file
-     :explanation   what the expression is testing, and why its outcome matters
+     :explanation   what the expression is testing, and why its outcome matters.
+                    Where the test gave an expected type P, the expression is written
+                    (ann e P), so the checker checks it against P
      :type-checks?  whether the checker accepts it
      :diverges?     whether it ran out of fuel even at 100000 (so it probably loops);
                     only true for entries that type check
@@ -16,46 +18,57 @@
 (def examples
   [{:name "check-test L93"
     :expr '1
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 5}
 
    {:name "check-test L95"
     :expr '[1 2]
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L138"
     :expr '(id 1)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: ?, {} |-w app =>
-                 (All [a b] [[a :-> b] a :-> b]) ?, {} |-w (fn [x] [1 2]) => (Closure
-                 {} (fn [x] [1 2])) ?, {} |-w 1 => Int {} |-{a,b} (Closure {} (fn [x]
-                 [1 2])) <: [a :-> b] => {} |-{a,b} Int <: a => {Int <: a <: Any} {}
-                 |-{a,b} b <: Any => {Nothing <: b <: Any}
-                 ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
-                 => ?"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: ?, {} |-w app => (All [a
+                 b] [[a :-> b] a :-> b]) ?, {} |-w (fn [x] [1 2]) => (Closure {} (fn
+                 [x] [1 2])) ?, {} |-w 1 => Int {} |-{a,b} (Closure {} (fn [x] [1 2]))
+                 <: [a :-> b] => {} |-{a,b} Int <: a => {Int <: a <: Any} {} |-{a,b} b
+                 <: Any => {Nothing <: b <: Any} -------------------------------------
+                 ?, {} |-w (app (fn [x] [1 2]) 1) => ?"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L120"
     :expr '(+ 1 2)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: again: sort of
-                 weird but I don't think this is unsound, because you need to provide
-                 an [Int -> Nothing] function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: again: sort of weird but I
+                 don't think this is unsound, because you need to provide an [Int ->
+                 Nothing] function to invoke it"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "eval-test L240"
@@ -79,44 +92,55 @@
 
    {:name "check-test L143"
     :expr '(app id 1)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: ?, {} |-w app =>
-                 (All [a b] [[a :-> b] a :-> b]) ?, {} |-w (fn [x] [1 2]) => (Closure
-                 {} (fn [x] [1 2])) ?, {} |-w 1 => Int {} |-{a,b} (Closure {} (fn [x]
-                 [1 2])) <: [a :-> b] => {} |-{a,b} Int <: a => {Int <: a <: Any} {}
-                 |-{a,b} b <: Any => {Nothing <: b <: Any}
-                 ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
-                 => ?"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: ?, {} |-w app => (All [a
+                 b] [[a :-> b] a :-> b]) ?, {} |-w (fn [x] [1 2]) => (Closure {} (fn
+                 [x] [1 2])) ?, {} |-w 1 => Int {} |-{a,b} (Closure {} (fn [x] [1 2]))
+                 <: [a :-> b] => {} |-{a,b} Int <: a => {Int <: a <: Any} {} |-{a,b} b
+                 <: Any => {Nothing <: b <: Any} -------------------------------------
+                 ?, {} |-w (app (fn [x] [1 2]) 1) => ?"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L217"
     :expr '(mapT inc)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: Transducers"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: Transducers"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L91"
     :expr '(ann 1 Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L222"
     :expr '(mapT inc')
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: Transducers"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: Transducers"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-higher-order L1827"
@@ -134,7 +158,8 @@
    {:name "reduce-test L1000"
     :expr '(appid id 0)
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-higher-order L1818"
@@ -151,20 +176,26 @@
 
    {:name "check-test L100"
     :expr '(fn [x] [1 2])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 5}
 
    {:name "check-test L154"
     :expr '(comp inc inc)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reserved-symbol-test L229"
@@ -187,11 +218,14 @@
 
    {:name "check-test L96"
     :expr '(ann [1 2] Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "reserved-symbol-test L234"
@@ -202,37 +236,46 @@
 
    {:name "check-test L121"
     :expr '(+ (fn [x] 1) 2)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: again: sort of
-                 weird but I don't think this is unsound, because you need to provide
-                 an [Int -> Nothing] function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: again: sort of weird but I
+                 don't think this is unsound, because you need to provide an [Int ->
+                 Nothing] function to invoke it"
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L140"
     :expr '(ann (id 1) Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int. Note
-                 in the test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {}
-                 |-w (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int
-                 {} |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int
-                 <: a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int. Note in the
+                 test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {} |-w (fn
+                 [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int {}
+                 |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int <:
+                 a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
                  ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
                  => ?"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L160"
     :expr '(app0 (fn [x] x))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reserved-symbol-test L233"
@@ -270,22 +313,28 @@
 
    {:name "check-test L118"
     :expr '((fn [x] [1 2]) 1)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: again: sort of
-                 weird but I don't think this is unsound, because you need to provide
-                 an [Int -> Nothing] function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: again: sort of weird but I
+                 don't think this is unsound, because you need to provide an [Int ->
+                 Nothing] function to invoke it"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L148"
     :expr '(app (fn [x] x) 1)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-first-order L1802"
@@ -311,66 +360,76 @@
 
    {:name "check-test L98"
     :expr '(ann [1 2] (Seq ?))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type (Seq ?)."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type (Seq ?)."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L145"
     :expr '(ann (app id 1) Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int. Note
-                 in the test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {}
-                 |-w (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int
-                 {} |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int
-                 <: a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int. Note in the
+                 test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {} |-w (fn
+                 [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int {}
+                 |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int <:
+                 a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
                  ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
                  => ?"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L134"
     :expr '(app (fn [x] [1 2]) 1)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. Note in the test: ?, {} |-w app =>
-                 (All [a b] [[a :-> b] a :-> b]) ?, {} |-w (fn [x] [1 2]) => (Closure
-                 {} (fn [x] [1 2])) ?, {} |-w 1 => Int {} |-{a,b} (Closure {} (fn [x]
-                 [1 2])) <: [a :-> b] => {} |-{a,b} Int <: a => {Int <: a <: Any} {}
-                 |-{a,b} b <: Any => {Nothing <: b <: Any}
-                 ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
-                 => ?"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. Note in the test: ?, {} |-w app => (All [a
+                 b] [[a :-> b] a :-> b]) ?, {} |-w (fn [x] [1 2]) => (Closure {} (fn
+                 [x] [1 2])) ?, {} |-w 1 => Int {} |-{a,b} (Closure {} (fn [x] [1 2]))
+                 <: [a :-> b] => {} |-{a,b} Int <: a => {Int <: a <: Any} {} |-{a,b} b
+                 <: Any => {Nothing <: b <: Any} -------------------------------------
+                 ?, {} |-w (app (fn [x] [1 2]) 1) => ?"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L141"
     :expr '(ann (id 1) (Seq Int))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type (Seq
-                 Int). Note in the test: ?, {} |-w app => (All [a b] [[a :-> b] a :->
-                 b]) ?, {} |-w (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w
-                 1 => Int {} |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {}
-                 |-{a,b} Int <: a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing
-                 <: b <: Any} ------------------------------------- ?, {} |-w (app (fn
-                 [x] [1 2]) 1) => ?"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type (Seq Int). Note in
+                 the test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {} |-w
+                 (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int {}
+                 |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int <:
+                 a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
+                 ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
+                 => ?"
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "id-cast-test L264"
     :expr '(ann id [Any :-> Any])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Any :-> Any]."
     :type-checks? true :diverges? false :fuel 20}
@@ -389,11 +448,14 @@
 
    {:name "check-test L124"
     :expr '(ann ((fn [x] x) 2) Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.1 L1152"
@@ -411,38 +473,43 @@
 
    {:name "check-test L122"
     :expr '(ann ((fn [x] [x]) 2) Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int. Note
-                 in the test: again: sort of weird but I don't think this is unsound,
-                 because you need to provide an [Int -> Nothing] function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int. Note in the
+                 test: again: sort of weird but I don't think this is unsound, because
+                 you need to provide an [Int -> Nothing] function to invoke it"
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "check-test L146"
     :expr '(ann (app id 1) (Seq Int))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type (Seq
-                 Int). Note in the test: ?, {} |-w app => (All [a b] [[a :-> b] a :->
-                 b]) ?, {} |-w (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w
-                 1 => Int {} |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {}
-                 |-{a,b} Int <: a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing
-                 <: b <: Any} ------------------------------------- ?, {} |-w (app (fn
-                 [x] [1 2]) 1) => ?"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type (Seq Int). Note in
+                 the test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {} |-w
+                 (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int {}
+                 |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int <:
+                 a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
+                 ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
+                 => ?"
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "id-cast-test L260"
     :expr '(ann id [Nothing :-> Any])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Nothing :-> Any]."
     :type-checks? true :diverges? false :fuel 20}
@@ -450,11 +517,10 @@
    {:name "id-cast-test L266"
     :expr '(ann id [Any :-> Nothing])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Any :-> Nothing]."
     :type-checks? false :diverges? false :fuel 10}
@@ -462,11 +528,10 @@
    {:name "id-cast-test L268"
     :expr '(ann id [Int :-> Nothing])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> Nothing]."
     :type-checks? false :diverges? false :fuel 10}
@@ -474,11 +539,10 @@
    {:name "id-cast-test L270"
     :expr '(ann id [Nothing :-> Int])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Nothing :-> Int]."
     :type-checks? true :diverges? false :fuel 20}
@@ -486,22 +550,20 @@
    {:name "id-cast-test L303"
     :expr '(let [f (fn [x] x)] (f 1))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L341"
     :expr '(let [f (fn [f] f)] (f f))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: smallest case of recursive function type"
     :type-checks? true :diverges? false :fuel 50}
@@ -515,31 +577,40 @@
 
    {:name "check-test L104"
     :expr '(ann (fn [x] 1) [? :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [? :->
-                 Int]. Note in the test: FIXME perhaps could be more helpful? need a
-                 Nothing to invoke this..."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [? :-> Int]. Note
+                 in the test: FIXME perhaps could be more helpful? need a Nothing to
+                 invoke this..."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L150"
     :expr '(ann (app (fn [x] x) 1) Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L173"
     :expr '(comp (fn [x] x) (fn [x] x))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-first-order L1799"
@@ -558,12 +629,15 @@
 
    {:name "check-test L111"
     :expr '(ann (fn [x] x) [Int :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Int]. Note in the test: again: sort of weird but I don't think this is
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Int].
+                 Note in the test: again: sort of weird but I don't think this is
                  unsound, because you need to provide an [Int -> Nothing] function to
                  invoke it"
     :type-checks? true :diverges? false :fuel 10}
@@ -571,11 +645,10 @@
    {:name "id-cast-test L262"
     :expr '(ann id [Nothing :-> Nothing])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Nothing :-> Nothing]."
     :type-checks? true :diverges? false :fuel 20}
@@ -583,11 +656,10 @@
    {:name "id-cast-test L308"
     :expr '(let [f (fn [x] x)] ((f f) 1))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: recursive function type"
     :type-checks? true :diverges? false :fuel 50}
@@ -601,7 +673,8 @@
    {:name "reduce-test L1033"
     :expr '(reduce (fn [x y] x) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "self-application L1064"
@@ -612,88 +685,105 @@
 
    {:name "check-test L113"
     :expr '(ann (fn [x] [1 2]) [? :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [? :->
-                 Int]. Note in the test: again: sort of weird but I don't think this is
-                 unsound, because you need to provide an [Int -> Nothing] function to
-                 invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [? :-> Int]. Note
+                 in the test: again: sort of weird but I don't think this is unsound,
+                 because you need to provide an [Int -> Nothing] function to invoke it"
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L183"
     :expr '(comp (fn [x] x) (fn [x] (x x)))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L190"
     :expr '((comp (fn [x] x) (fn [x] x)) 1)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L258"
     :expr '(ann id (All [a b c] [a :-> a]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b c] [a :-> a])."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L112"
     :expr '(ann (fn [x] x) [Int :-> Nothing])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Nothing]. Note in the test: again: sort of weird but I don't think
-                 this is unsound, because you need to provide an [Int -> Nothing]
-                 function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Nothing].
+                 Note in the test: again: sort of weird but I don't think this is
+                 unsound, because you need to provide an [Int -> Nothing] function to
+                 invoke it"
     :type-checks? false :diverges? false :fuel 5}
 
    {:name "check-test L116"
     :expr '(ann (fn [x] [1 2]) [Int :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Int]. Note in the test: again: sort of weird but I don't think this is
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Int].
+                 Note in the test: again: sort of weird but I don't think this is
                  unsound, because you need to provide an [Int -> Nothing] function to
                  invoke it"
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L151"
     :expr '(ann (app (fn [x] x) 1) (Seq Int))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type (Seq
-                 Int)."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type (Seq Int)."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "check-test L156"
     :expr '(ann (comp inc inc) [Int :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Int]."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Int]."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "eval-test L243"
@@ -704,12 +794,14 @@
 
    {:name "check-test L168"
     :expr '(ann (app0 (fn [x] x)) [Int :-> ?])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 ?]."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> ?]."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "overload-higher-order L1816"
@@ -720,27 +812,29 @@
 
    {:name "check-test L136"
     :expr '(ann (app (fn [x] [1 2]) 1) (Seq ?))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type (Seq ?).
-                 Note in the test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?,
-                 {} |-w (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 =>
-                 Int {} |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b}
-                 Int <: a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <:
-                 Any} ------------------------------------- ?, {} |-w (app (fn [x] [1
-                 2]) 1) => ?"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type (Seq ?). Note in
+                 the test: ?, {} |-w app => (All [a b] [[a :-> b] a :-> b]) ?, {} |-w
+                 (fn [x] [1 2]) => (Closure {} (fn [x] [1 2])) ?, {} |-w 1 => Int {}
+                 |-{a,b} (Closure {} (fn [x] [1 2])) <: [a :-> b] => {} |-{a,b} Int <:
+                 a => {Int <: a <: Any} {} |-{a,b} b <: Any => {Nothing <: b <: Any}
+                 ------------------------------------- ?, {} |-w (app (fn [x] [1 2]) 1)
+                 => ?"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L255"
     :expr '(ann (fn [x] x) (All [a] [a :-> a]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a] [a :-> a])."
     :type-checks? true :diverges? false :fuel 10}
@@ -748,11 +842,10 @@
    {:name "id-cast-test L282"
     :expr '(ann id (All [a b] [(I a b) :-> a]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b] [(I a b) :-> a]). Note in the test: eg.
                  [(I Int Bool) :-> Bool] eg. [(I Int Bool) :-> Int]"
@@ -761,11 +854,10 @@
    {:name "id-cast-test L288"
     :expr '(ann id (All [a b] [a :-> (I a b)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b] [a :-> (I a b)]). Note in the test: eg.
                  [Int :-> (I Bool Int)] eg. [Bool :-> (I Bool Int)]"
@@ -773,22 +865,26 @@
 
    {:name "check-test L162"
     :expr '(ann (app0 (fn [x] x)) [Int :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Int]."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Int]."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L165"
     :expr '(ann (app0 (fn [x] x)) [Num :-> Num])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Num :->
-                 Num]."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Num :-> Num]."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1157"
@@ -800,21 +896,25 @@
 
    {:name "check-test L115"
     :expr '(ann (fn [x] [1 2]) [? :-> (Seq Int)])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [? :->
-                 (Seq Int)]. Note in the test: again: sort of weird but I don't think
-                 this is unsound, because you need to provide an [Int -> Nothing]
-                 function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [? :-> (Seq Int)].
+                 Note in the test: again: sort of weird but I don't think this is
+                 unsound, because you need to provide an [Int -> Nothing] function to
+                 invoke it"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reduce-test L997"
     :expr '(ann appid [[Int :-> Int] Int :-> Int])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result. The test expects the type
-                 [[Int :-> Int] Int :-> Int]."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result. The test expects the type [[Int :-> Int] Int :->
+                 Int]."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1768"
@@ -827,13 +927,15 @@
    {:name "reduce-test L1023"
     :expr '(reduce (fn [x y] (ann x Num)) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "reduce-test L1028"
     :expr '(reduce (fn [x y] (ann x Int)) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1163"
@@ -852,43 +954,51 @@
 
    {:name "check-test L109"
     :expr '(ann (fn [f] (f 1)) [[Int :-> ?] :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [[Int :->
-                 ?] :-> Int]. Note in the test: again: sort of weird but I don't think
-                 this is unsound, because you need to provide an [Int -> Nothing]
-                 function to invoke it"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [[Int :-> ?] :->
+                 Int]. Note in the test: again: sort of weird but I don't think this is
+                 unsound, because you need to provide an [Int -> Nothing] function to
+                 invoke it"
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L195"
     :expr '(ann ((comp (fn [x] x) (fn [x] x)) 1) Int)
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type Int."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type Int."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L224"
     :expr '(ann (fn [a b c] c) [Int :-> Int :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Int :-> Int]. Note in the test: Transducers"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Int :->
+                 Int]. Note in the test: Transducers"
     :type-checks? false :diverges? false :fuel 1}
 
    {:name "id-cast-test L272"
     :expr '(ann id (All [a b] [(U a b) :-> (U a b)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b] [(U a b) :-> (U a b)])."
     :type-checks? true :diverges? false :fuel 20}
@@ -896,11 +1006,10 @@
    {:name "id-cast-test L274"
     :expr '(ann id (All [a b] [(I a b) :-> (I a b)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b] [(I a b) :-> (I a b)])."
     :type-checks? true :diverges? false :fuel 20}
@@ -908,11 +1017,10 @@
    {:name "id-cast-test L276"
     :expr '(ann id (All [a b] [(I a b) :-> (I b a)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b] [(I a b) :-> (I b a)])."
     :type-checks? true :diverges? false :fuel 20}
@@ -941,11 +1049,10 @@
    {:name "id-cast-test L290"
     :expr '(ann id (All [a b c] [(I a c) :-> (I a b)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b c] [(I a c) :-> (I a b)]). Note in the
                  test: eg. [Int :-> (I Bool Int)] eg. [Bool :-> (I Bool Int)]"
@@ -954,11 +1061,10 @@
    {:name "id-cast-test L296"
     :expr '(ann id (All [a b c] [(U a b) :-> (U a c)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b c] [(U a b) :-> (U a c)]). Note in the
                  test: eg. [Int :-> (I Bool Int)] eg. [Bool :-> (I Bool Int)]"
@@ -967,11 +1073,10 @@
    {:name "id-cast-test L298"
     :expr '(let [f (ann id (All [a] [a :-> a]))] (f 1))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: eg. [Int :-> (I Bool Int)] eg. [Bool :-> (I Bool Int)]"
     :type-checks? true :diverges? false :fuel 50}
@@ -979,11 +1084,10 @@
    {:name "id-cast-test L447"
     :expr '(ann (let [id (fn [a] a)] id) [Int :-> Int])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> Int]. Note in the test: return id"
     :type-checks? true :diverges? false :fuel 20}
@@ -991,11 +1095,10 @@
    {:name "id-cast-test L468"
     :expr '(ann (fn [f] (f 1)) [[Int :-> Any] :-> Any])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [[Int :-> Any] :-> Any]. Note in the test: invoke f1"
     :type-checks? true :diverges? false :fuel 20}
@@ -1016,22 +1119,28 @@
 
    {:name "check-test L206"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [? :-> Any])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [? :->
-                 Any]. Note in the test: [Int :-> Int] FIXME"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [? :-> Any]. Note
+                 in the test: [Int :-> Int] FIXME"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L211"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [? :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [? :->
-                 Int]. Note in the test: FIXME"
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [? :-> Int]. Note
+                 in the test: FIXME"
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "eval-test L247"
@@ -1044,11 +1153,10 @@
    {:name "id-cast-test L284"
     :expr '(ann id (All [a b c] [(I a b c) :-> (I a c)]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b c] [(I a b c) :-> (I a c)]). Note in the
                  test: eg. [(I Int Bool) :-> Bool] eg. [(I Int Bool) :-> Int]"
@@ -1057,11 +1165,10 @@
    {:name "id-cast-test L896"
     :expr '(let [f (ann id (All [a b] [a :-> b]))] (f 1))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: f1 + f2"
     :type-checks? false :diverges? false :fuel 10}
@@ -1069,8 +1176,8 @@
    {:name "reduce-test L1037"
     :expr '(ann (reduce (fn [x y] x) 0 [1 2 3]) (Seq Int))
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result. The test expects the type
-                 (Seq Int)."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result. The test expects the type (Seq Int)."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1770"
@@ -1089,22 +1196,26 @@
 
    {:name "check-test L177"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [Int :-> Int])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 Int]."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> Int]."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L199"
     :expr '(ann ((comp (fn [x] x) (fn [x] x)) 1) (Seq Int))
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type (Seq
-                 Int)."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type (Seq Int)."
     :type-checks? false :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1175"
@@ -1140,22 +1251,24 @@
 
    {:name "check-test L186"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [Int :-> (Seq Int)])
-    :explanation "The checker with ? as a wildcard: each ? in an expected type is filled
-                 in with what the checker infers, so the result is the inferred type.
-                 Application, composition and unused arguments show how argument types
-                 are inferred; [Nothing :-> ...] is a function that accepts any
-                 argument because it never uses it. The test expects the type [Int :->
-                 (Seq Int)]."
+    :explanation "Checking with no expected type: the test passes ? where an expected
+                 type would go, which means there is none, so the checker infers the
+                 type of the expression. The other examples here have an explicit
+                 expected type, which the checker can reject. Inside a type, ? is a
+                 hole the checker fills in: (ann e [? :-> Int]) asks it to infer the
+                 missing part. This test covers application, composition, and unused
+                 arguments; [Nothing :-> ...] is a function that accepts any argument
+                 because it never uses it. The test expects the type [Int :-> (Seq
+                 Int)]."
     :type-checks? false :diverges? false :fuel 50}
 
    {:name "id-cast-test L278"
     :expr '(ann id (All [a b] [(Seq (I a b)) :-> (Seq (I b a))]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b] [(Seq (I a b)) :-> (Seq (I b a))])."
     :type-checks? true :diverges? false :fuel 20}
@@ -1172,17 +1285,17 @@
    {:name "reduce-test L1003"
     :expr '(reduce (ann (fn [x y] x) [Int Int :-> Int]) 0 [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L292"
     :expr '(ann id (All [a b c] [(Seq (I a c)) :-> (Seq (I a b))]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b c] [(Seq (I a c)) :-> (Seq (I a b))]). Note
                  in the test: eg. [Int :-> (I Bool Int)] eg. [Bool :-> (I Bool Int)]"
@@ -1263,11 +1376,10 @@
    {:name "id-cast-test L451"
     :expr '(ann (let [id (fn [a] (fn [b] b))] id) [Int :-> [Int :-> Int]])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> [Int :-> Int]]. Note in the test: return id"
     :type-checks? true :diverges? false :fuel 50}
@@ -1275,11 +1387,10 @@
    {:name "id-cast-test L473"
     :expr '(ann (fn [f] (f (fn [a] a))) [[[Int :-> Int] :-> Any] :-> Any])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [[[Int :-> Int] :-> Any] :-> Any]."
     :type-checks? true :diverges? false :fuel 20}
@@ -1352,11 +1463,10 @@
              (fn [x y] (fn [z] (z x y)))
              (All [a b c] [a b :-> [[a b :-> c] :-> c]]))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type (All [a b c] [a b :-> [[a b :-> c] :-> c]]). Note in
                  the test: pair"
@@ -1377,7 +1487,8 @@
              0
              [1 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1200"
@@ -1394,7 +1505,8 @@
              0
              [(ann 1 Num) 2 3])
     :explanation "Higher-order polymorphic functions (reduce, appid) applied to other
-                 functions, with ? left to infer the result."
+                 functions. These are checked with no expected type, so the checker
+                 infers the result."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1242"
@@ -1422,11 +1534,10 @@
                         (All [a b c] [a b :-> [[a b :-> c] :-> c]]))]
              pair)
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: pair"
     :type-checks? true :diverges? false :fuel 50}
@@ -1607,11 +1718,10 @@
                  fst (fn [p] (p (fn [x y] x)))]
              (fst (pair 1 2)))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: regression test for missing constraints for variable upper/lower
                  bounds"
@@ -1623,11 +1733,10 @@
                         (All [a b c] [a b :-> [[a b :-> c] :-> c]]))]
              (let [x1 (fn [y] (pair y y))] (x1 (fn [x] x))))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: inferring pair+f1"
     :type-checks? true :diverges? false :fuel 100}
@@ -1731,11 +1840,10 @@
                (fn [fst] (fn [snd] fst)))
              [Int :-> Int])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> Int]. Note in the test: invoke f1"
     :type-checks? true :diverges? false :fuel 100}
@@ -1761,11 +1869,10 @@
               :->
               [Int :-> Int]])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [[[Int :-> Int] :-> [[Int :-> Int] :-> [Int :->
                  Int]]] :-> [Int :-> Int]]. Note in the test: ascribe type x1 (from
@@ -1780,11 +1887,10 @@
                (let [x1 #(pair % %)] (x1 1)))
              [[Int Int :-> Any] :-> Any])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [[Int Int :-> Any] :-> Any]. Note in the test:
                  ascribe type x1 (from Mairson 1989), but more Clojurey"
@@ -1825,11 +1931,10 @@
               :->
               [Int :-> Int]])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [[[Int :-> Int] :-> [[Int :-> Int] :-> [Int :->
                  Int]]] :-> [Int :-> Int]]. Note in the test: ascribe type f1"
@@ -1843,11 +1948,10 @@
                    (let [x3 #(x2 (x2 %))] (let [x4 #(x3 (x3 %))] (x4 1))))))
              Any)
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type Any. Note in the test: slow"
     :type-checks? true :diverges? false :fuel "100+"}
@@ -1861,11 +1965,10 @@
                (fn [x] (fn [x] (fn [i] i))))
              [Int :-> Int])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> Int]. Note in the test: invoke type p2"
     :type-checks? true :diverges? false :fuel "100+"}
@@ -1878,11 +1981,10 @@
                (fn [x] (fn [y] (fn [x'] (fn [y'] (fn [i] i))))))
              [Int :-> [Int :-> [Int :-> Int]]])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> [Int :-> [Int :-> Int]]]. Note in the test:
                  invoke f2"
@@ -1898,11 +2000,10 @@
               :->
               Any])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [[[[Int Int :-> Any] :-> Any] [[Int Int :-> Any] :->
                  Any] :-> Any] :-> Any]. Note in the test: ascribe type x2 (from
@@ -1920,11 +2021,10 @@
                (fn [y]
                  (fn [x'] (fn [y'] (fn [x] (fn [y] (fn [x'] (fn [y'] 1)))))))))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: not exponential like let-polymorphism:
                  https://cs.stackexchange.com/questions/6617/concise-example-of-exponential-cost-of-ml-type-inference
@@ -1944,11 +2044,10 @@
                  (fn [x']
                    (fn [y'] (fn [x] (fn [y] (fn [x'] (fn [y'] (fn [i] i))))))))))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: exponential growth in size of printed type"
     :type-checks? true :diverges? false :fuel "100+"}
@@ -1964,11 +2063,10 @@
                  (fn [y'] (fn [x] (fn [y] (fn [x'] (fn [y'] (fn [i] i))))))))
              [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> Int]]]]])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> [Int :-> [Int :-> [Int :-> [Int :->
                  Int]]]]]. Note in the test: invoke f3"
@@ -1986,11 +2084,10 @@
                    (let [x4 #(x3 (x3 %))]
                      (fst (fst (fst (fst (fst (fst (fst (fst (x4 1))))))))))))))
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. Note in the
                  test: x4 with 9 fst's, but with polymorphic annotation on 'pair'"
     :type-checks? true :diverges? false :fuel "100+"}
@@ -2012,11 +2109,10 @@
               :->
               [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> Int]]]]]]])
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> [Int :->
                  [Int :-> Int]]]]]]]. Note in the test: add expected type to the
@@ -2043,11 +2139,10 @@
                                  (let [x10 #(x9 (x9 %))] (x5 1))))))))))))
              Any)
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type Any. Note in the test: checks (x5)"
     :type-checks? true :diverges? false :fuel "100+"}
@@ -2069,11 +2164,10 @@
                                  (let [x10 #(x9 (x9 %))] (x6 1))))))))))))
              Any)
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type Any. Note in the test: checks (x6)"
     :type-checks? true :diverges? false :fuel "100+"}
@@ -2095,11 +2189,10 @@
                                  (let [x10 #(x9 (x9 %))] (x8 1))))))))))))
              Any)
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type Any. Note in the test: hits fn checking limit (x8)"
     :type-checks? false :diverges? false :fuel "100+"}
@@ -2121,11 +2214,10 @@
                                  (let [x10 #(x9 (x9 %))] (x10 1))))))))))))
              Any)
     :explanation "Identity-like functions with type casts and let-polymorphism. Shows
-                 that a polymorphic function is instantiated at each use (the ?
-                 wildcard is filled in with that instantiation), and the intersection
-                 (I a b) and union (U a b) types. Later entries are stress tests from
-                 Kanellakis & Mitchell and Mairson's lambda-encoded pairs: the
-                 checker's cost and the printed types grow with nesting. 'Checking
+                 that a polymorphic function is instantiated at each use, and the
+                 intersection (I a b) and union (U a b) types. Later entries are stress
+                 tests from Kanellakis & Mitchell and Mairson's lambda-encoded pairs:
+                 the checker's cost and the printed types grow with nesting. 'Checking
                  limit' means the checker gave up rather than run forever. The test
                  expects the type Any. Note in the test: hits fn checking limit (x10)"
     :type-checks? false :diverges? false :fuel "100+"}])
