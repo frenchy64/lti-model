@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run the test suite under babashka, without starting a JVM.
+# Usage: script/test-bb [test-ns ...]
+#   Defaults to every *_test.clj under test/, at any depth (so test/lti_model/repl/*
+#   are included). Give namespaces to run only those, e.g. lti-model.repl.editor-test.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [ "$#" -eq 0 ]; then
+  # every test namespace under test/, e.g. test/lti_model/flow_test.clj -> lti-model.flow-test
+  set -- $(cd test && find . -name '*_test.clj' | sed -e 's|^\./||' -e 's|\.clj$||' -e 's|/|.|g' -e 's|_|-|g' | sort)
+fi
+
+# Build a quoted vector of the namespace symbols, e.g. '[a.b-test c.d-test]
+syms=$(printf '%s ' "$@")
+
+exec bb --classpath src:test -e "
+(require 'clojure.test)
+(def nses '[${syms% }])
+(apply require nses)
+(let [{:keys [fail error]} (apply clojure.test/run-tests nses)]
+  (System/exit (if (zero? (+ fail error)) 0 1)))
+"
