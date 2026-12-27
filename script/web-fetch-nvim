@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Builds the browser Neovim page's assets into web/nvim/ (all git-ignored except sources):
+#   - installs the pinned npm packages into web/nvim/build/ (nvim.wasm asyncify build, Monaco, esbuild)
+#   - copies nvim.wasm, its runtime, and the Neovim worker into web/nvim/assets/
+#   - bundles web/nvim/app.js and Monaco's editor worker into single ES module files, so that
+#     Monaco's extensionless imports resolve in the browser.
+# Usage: script/web-fetch-nvim
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+wasm_ver=0.1.28
+monaco_ver=0.52.2
+esbuild_ver=0.24.2
+
+build=web/nvim/build
+assets=web/nvim/assets
+
+rm -rf "$build" "$assets"
+mkdir -p "$build" "$assets"
+npm install --prefix "$build" --no-audit --no-fund --silent \
+  "@monaco-neovim-wasm/wasm-async@$wasm_ver" "@monaco-neovim-wasm/lib@$wasm_ver" \
+  "monaco-editor@$monaco_ver" "esbuild@$esbuild_ver"
+
+pkg="$build/node_modules"
+cp "$pkg/@monaco-neovim-wasm/wasm-async/nvim-asyncify.wasm" "$assets/"
+cp "$pkg/@monaco-neovim-wasm/wasm-async/nvim-runtime.tar.gz" "$assets/"
+cp "$pkg/@monaco-neovim-wasm/lib/dist/nvimWorkerAsyncify.worker.js" "$assets/"
+
+esb="$pkg/.bin/esbuild"
+NODE_PATH="$pkg" "$esb" web/nvim/app.js --bundle --format=esm --minify --outfile=web/nvim/app.bundle.js \
+  --log-level=warning --resolve-extensions=.js,.mjs --loader:.ttf=file --asset-names=[name]
+"$esb" "$pkg/monaco-editor/esm/vs/editor/editor.worker.js" --bundle --format=esm --minify \
+  --outfile=web/nvim/editor.worker.js --log-level=warning --loader:.ttf=file --asset-names=[name]
+echo "Built the Neovim page assets in web/nvim/"
