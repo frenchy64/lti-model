@@ -40,7 +40,7 @@ const sources = [...html.matchAll(/src="(src\/[^"]+)"/g)].map((m) => m[1]);
 sources.forEach(evalFile);
 
 // The test shim, then every portable test namespace.
-evalFile('test/lti_model/testing.cljc');
+evalFile('test/lti_model/testing.cljs');
 const tests = [];
 // Tests skipped under Scittle. Add a file here to skip it, e.g. because it needs the JVM
 // or is too slow in the browser build. Paths are relative to the repo root.
