@@ -35,6 +35,27 @@
       #text-panel { padding: 0.4em 0.7em; border-top: 1px solid var(--line); }
       #text { margin: 0 0 0.4em; white-space: pre-wrap; word-break: break-word;
               font-family: ui-monospace, Menlo, Consolas, monospace; user-select: all; }
+      #tutorial { padding: 0.5em 0.7em; border-top: 1px solid var(--line); background: rgba(26, 95, 180, 0.08); }
+      #tutorial-text { font-size: 1em; line-height: 1.4; margin-bottom: 0.4em; }
+      .tut-buttons { display: flex; gap: 0.4em; }
+      /* Disabled buttons during the tutorial stay fully readable; the highlight is the cue. */
+      body.tut button:disabled { opacity: 1; }
+      body.tut button:disabled:not(.tut-target) { color: #888; }
+      .btn.danger { background: #c01c28; border-color: #c01c28; color: #fff; font-weight: 700; }
+      body.tut .tut-target { outline: 3px solid #f5a623; outline-offset: 2px;
+                             animation: tut-pulse 1.1s ease-in-out infinite; }
+      button.tut-target { background: #f5a623 !important; color: #111 !important; border-color: #f5a623 !important; }
+      @keyframes tut-pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.7); }
+                             100% { box-shadow: 0 0 0 12px rgba(245, 166, 35, 0); } }
+      #tut-arrow { position: fixed; z-index: 20; pointer-events: none; transform: translate(-50%, -100%);
+                   background: #f5a623; color: #111; font-weight: 700; font-size: 0.85em;
+                   padding: 0.3em 0.6em; border-radius: 8px; white-space: nowrap;
+                   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+      #tut-arrow.below { transform: translate(-50%, 0); }
+      #tut-arrow::after { content: ""; position: absolute; left: 50%; margin-left: -7px;
+                          border: 7px solid transparent; }
+      #tut-arrow.above::after { top: 100%; border-top-color: #f5a623; }
+      #tut-arrow.below::after { bottom: 100%; border-bottom-color: #f5a623; }
       #palette { max-height: 32vh; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.2em 0.5em; }
       .gh { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
             margin: 0.4em 0 0.1em; }
@@ -73,6 +94,7 @@
   <body>
     <header>
       <h1>lti-model</h1>
+      <button class="btn" data-act="tut:start">Tutorial</button>
       <button class="btn" data-act="text">Text</button>
       <button class="btn primary" data-act="run">Run</button>
     </header>
@@ -85,6 +107,15 @@
       <pre id="text"></pre>
       <button class="btn" data-act="paste">Paste a form</button>
     </div>
+
+    <div id="tutorial" hidden>
+      <div id="tutorial-text"></div>
+      <div class="tut-buttons">
+        <button class="btn danger" data-act="tut:stop">✕ Stop tutorial</button>
+      </div>
+    </div>
+
+    <div id="tut-arrow" hidden></div>
 
     <div id="palette" aria-label="Fill the selected piece"></div>
 

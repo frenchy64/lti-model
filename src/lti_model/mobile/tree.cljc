@@ -272,13 +272,12 @@
       s)))
 
 (defn append-hole
-  "Adds a hole as the last child of the selected call or vector, and selects it."
+  "Adds a hole as the last child of the selected call or vector. The selection stays on
+   the call, so pressing it again adds another hole."
   [s]
   (let [n (selected s)]
     (if (parent-node? n)
-      (let [i (count (children n))
-            p (conj (:sel s) i)]
-        (edit s (replace-at (:tree s) (:sel s) (rebuild n (conj (vec (children n)) hole))) p))
+      (edit s (replace-at (:tree s) (:sel s) (rebuild n (conj (vec (children n)) hole))) nil)
       s)))
 
 (defn undo [s]

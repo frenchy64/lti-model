@@ -102,7 +102,8 @@
 (deftest append-hole-test
   (let [s (t/append-hole (t/select (st '(f 1)) []))]
     (is (= (list 'f 1 t/hole) (:tree s)))
-    (is (= [2] (:sel s)))))
+    (is (= [] (:sel s)) "the call stays selected, so another press adds another hole")
+    (is (= (list 'f 1 t/hole t/hole) (:tree (t/append-hole s))))))
 
 (deftest undo-redo-test
   (let [s0 (t/new-state (t/from-form '(f 1)))
