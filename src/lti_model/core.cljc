@@ -1745,7 +1745,7 @@
 (defn check [P env e opts]
   (try
     (check* P env e opts)
-    (catch clojure.lang.ExceptionInfo ex
+    (catch #?(:clj clojure.lang.ExceptionInfo :scittle :default) ex
       (if (and (u/type-error? ex) (not (contains? (ex-data ex) ::u/loc)))
         (throw (ex-info (ex-message ex)
                         (assoc (ex-data ex) ::u/loc e)
