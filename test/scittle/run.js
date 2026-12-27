@@ -42,11 +42,11 @@ sources.forEach(evalFile);
 // The test shim, then every portable test namespace.
 evalFile('test/lti_model/testing.cljs');
 const tests = [];
-// Tests skipped under Scittle. Add a file here to skip it, e.g. because it needs the JVM
-// or is too slow in the browser build. Paths are relative to the repo root.
-const skipInScittle = new Set([
-  "test/lti_model/core_test.cljc", // too slow under Scittle; run it with script/test-bb
-]);
+// The tests skipped under Scittle are listed in test/skip-in-scittle.txt (paths relative to test/).
+const skipInScittle = new Set(
+  fs.readFileSync(path.join(root, 'test/skip-in-scittle.txt'), 'utf8')
+    .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    .map((l) => path.join('test', l)));
 
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
