@@ -79,7 +79,7 @@
         i (or (token-index src part) (str/index-of src part))]
     (when i [i (+ i (count part))])))
 
-(defn flow-walk
+(defn- diagram-walk
   "A step-through of the data flow of the failed application in the type error `ex`,
    raised while checking the top-level form `top`. Returns
      {:src String, :expected String or nil, :steps [{:flow flow-map, :spans [[start end] ...],
@@ -121,6 +121,39 @@
              :steps (vec (for [f (:flows d)]
                            {:flow f
                             :spans (vec (remove nil? (spans-of f)))}))}))))))
+
+(declare application-facts last-span)
+
+(defn- trace-walk
+  "A two-step walk for a call whose function is monomorphic, so there is no diagram: the
+   literal value flows to the argument at the call, and the argument flows into the
+   function's input. Nil unless the value's source is known."
+  [top ex]
+  (let [data (ex-data ex)
+        loc (::u/loc data)]
+    (when-let [{:keys [src f-form f-param a-form src-val traced?]}
+               (application-facts top loc data)]
+      (when (and traced? f-param)
+        (let [val-span (last-span src src-val)
+              use-span (last-span src a-form)
+              fn-span (last-span src f-form)]
+          {:src src
+           :expected nil
+           :shapes []
+           :steps [{:flow {:from 1 :from-name (pr-str src-val) :to 2 :to-name (pr-str a-form)
+                           :label "value" :dir :out}
+                    :spans (vec (remove nil? [val-span use-span]))}
+                   {:flow {:from 2 :from-name (pr-str a-form) :to 3 :to-name (pr-str f-form)
+                           :label "arg 1" :dir :in}
+                    :spans (vec (remove nil? [use-span fn-span]))}]})))))
+
+(defn flow-walk
+  "A step-through of the data flow of the failed application in the type error `ex`,
+   raised while checking the top-level form `top`: the diagram's flows when the function
+   is polymorphic, else the trace of the value that reaches the call. Nil if neither."
+  [top ex]
+  (or (diagram-walk top ex)
+      (trace-walk top ex)))
 
 (defn segments
   "The text `s` cut into consecutive pieces [{:text :marked?}], where marked? says
@@ -343,10 +376,12 @@
                  :when r]
              r))))
 
-(defn- application-report
-  "The report for a failed call: the function and the argument that do not fit are
-   highlighted as [1] and [2], and one sentence describes the call. Returns nil unless
-   the failure is a call with arguments."
+(defn- application-facts
+  "The facts of a failed call, for its report and its step-through: the source text, the
+   function and argument forms with their types, the traced source literal (src-val, with
+   its type lit) when the argument's value has one, the marks and the sentence.
+   The function and the argument that do not fit are the ones labelled [1] and [2].
+   Returns nil unless the failure is a call with arguments."
   [top loc data]
   (let [{::u/keys [function arguments]} data]
     (when (and function (seq? loc) (seq arguments))
@@ -412,10 +447,18 @@
                        (str "  " (pr-str display-loc) " passes [2] " (pr-str a-form) " to [1] " (pr-str f-form)
                             ", which expects " (if f-param (pr-str f-param) "its parameter type")
                             ", but " a-text "."))]
-        (concat [(str "  " src)]
-                (mark-lines src marks)
-                [""]
-                [sentence])))))
+        {:src src :f-form f-form :f-param f-param :a-form a-form :src-val src-val
+         :traced? traced? :lit lit :marks marks :sentence sentence}))))
+
+(defn- application-report
+  "The report for a failed call: the source with the function and argument labelled, and
+   the sentence that describes the call. Nil unless the failure is a call with arguments."
+  [top loc data]
+  (when-let [{:keys [src marks sentence]} (application-facts top loc data)]
+    (concat [(str "  " src)]
+            (mark-lines src marks)
+            [""]
+            [sentence])))
 
 (defn- annotation-type
   "The type T of the outermost (ann e T) whose e contains loc, or nil."
