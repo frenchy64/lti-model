@@ -14,6 +14,17 @@ client at `script/lti-lsp`. It runs under babashka; on the JVM, run
 The server core, `lti-model.lsp.server`, has no transport and is written in `.cljc`, so the
 same code can later run in the browser.
 
+## Neovim
+
+The server runs inside your project's running nREPL, so start one first (for example `lein repl`
+in the repo root). It writes `.nrepl-port`, which `script/lti-lsp` reads. Then load
+`nvim/lti_lsp.lua` from your `init.lua` (or run `:luafile nvim/lti_lsp.lua` to try it). It
+needs Neovim 0.11 or later, and maps `*.lti` files to the `lti` filetype.
+
+Open `nvim/example.lti` to check it. `:checkhealth vim.lsp` should list `lti-lsp` as attached,
+and the call on line 9 should have an error diagnostic. `:log lsp` shows the messages.
+If the server cannot find `.nrepl-port`, it reports the directory it looked in.
+
 ## License
 
 Copyright © 2018 Ambrose Bonnaire-Sergeant

@@ -1,0 +1,9 @@
+; Open this file in Neovim to try the language server.
+; Each top-level form is type checked on open, on save, and as you edit it.
+
+(inc  1)
+
+(ann (fn [x] x) [Int :-> Int])
+
+; Ill-typed: inc expects an Int, not a string. This should get an error diagnostic.
+(inc "not a number")
