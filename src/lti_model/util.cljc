@@ -13,18 +13,34 @@
   (throw #?(:clj (InterruptedException. "Type checking interrupted")
             :scittle (js/Error. "Type checking interrupted"))))
 
+(defn- throw-out-of-fuel! []
+  (throw (ex-info "Out of fuel" {::out-of-fuel true})))
+
+(defn out-of-fuel?
+  "True when e is the error from running out of fuel (see check-interrupt!)."
+  [e]
+  (boolean (::out-of-fuel (ex-data e))))
+
 (defn check-interrupt!
   "Throws if the work should stop: when the interrupt flag in opts (the
    :lti-model/interrupt volatile!) is true, or on the JVM when the current thread has
    been interrupted (e.g. from the REPL with `Thread/interrupt`). Does not clear the
    flag or the thread's interrupt status. Scittle runs in one thread, so there only
-   the flag applies."
+   the flag applies.
+
+   Each check also uses one unit of fuel when opts has :lti-model/fuel (a volatile! of
+   an integer). A check with no fuel left throws an out-of-fuel error (see out-of-fuel?).
+   Fuel is an atom, updated with swap!, so checks running on other threads cannot lose
+   updates. Fuel is per evaluation, so the caller makes a fresh atom for each."
   ([] (check-interrupt! nil))
   ([opts]
    #?(:clj (when (.isInterrupted (Thread/currentThread))
              (throw-interrupted!)))
    (when-let [flag (:lti-model/interrupt opts)]
-     (when @flag (throw-interrupted!)))))
+     (when @flag (throw-interrupted!)))
+   (when-let [fuel (:lti-model/fuel opts)]
+     (when (neg? (swap! fuel dec))
+       (throw-out-of-fuel!)))))
 
 (defmacro handle-type-error [f & body]
   `(try (do ~@body)

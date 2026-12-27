@@ -42,6 +42,34 @@
         v (lti/eval-form form opts)]
     {:type (pr-str t) :elab (u/ret-e r) :value v}))
 
+(defn- fuelled-opts
+  "The type opts with a new interrupt flag, and with fuel when fuel is given."
+  [fuel]
+  (cond-> (assoc type-opts :lti-model/interrupt (new-interrupt-flag))
+    fuel (assoc :lti-model/fuel (atom fuel))))
+
+(defn check-type
+  "The type of one form, checked but not evaluated: {:type \"Int\"}, or {:error msg}. With
+   fuel (a number), checking may use at most that much; running out gives {:error msg
+   :out-of-fuel true}."
+  ([form] (check-type form nil))
+  ([form fuel]
+   (try
+     {:type (pr-str (lti/unparse-type (u/ret-t (check-quietly form (fuelled-opts fuel))) type-opts))}
+     (catch #?(:clj Throwable :scittle :default) e
+       {:error (or (ex-message e) (str e))
+        :out-of-fuel (u/out-of-fuel? e)}))))
+
+(defn run-with-fuel
+  "Checks and evaluates one form with fuel (a number) for the whole run. Returns
+   {:type :value :elab}, or {:error msg} (with :out-of-fuel true when fuel ran out)."
+  [form fuel]
+  (try
+    (check-and-eval form (fuelled-opts fuel))
+    (catch #?(:clj Throwable :scittle :default) e
+      {:error (or (ex-message e) (str e))
+       :out-of-fuel (u/out-of-fuel? e)})))
+
 (defn run-form
   "Checks and evaluates one form, as one submission. flag is its interrupt flag
    (see new-interrupt-flag); a fresh one is used when none is given. Returns

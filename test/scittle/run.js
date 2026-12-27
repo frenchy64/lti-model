@@ -1,7 +1,7 @@
 // Runs the portable tests (test/**/*_test.cljc) under Scittle, in Node.
 // Loads Scittle and the plugins from web/js/ into a VM with a stub DOM, then
-// evaluates the language sources listed in web/index.html (so the test run loads
-// exactly what the page loads), then the test shim, then the tests.
+// evaluates the language sources listed in web/index.html and web/mobile.html (so the
+// test run loads exactly what the pages load), then the test shim, then the tests.
 // Exit status 0 when every assertion passes, 1 otherwise.
 const fs = require('fs');
 const path = require('path');
@@ -35,18 +35,18 @@ const evalFile = (p) => {
 };
 
 // The language sources, in the order index.html loads them.
-const html = read('web/index.html');
-const sources = [...html.matchAll(/src="(src\/[^"]+)"/g)].map((m) => m[1]);
+const pages = ['web/index.html', 'web/mobile.html'];
+const sources = [...new Set(pages.flatMap((p) => [...read(p).matchAll(/src="(src\/[^"]+)"/g)].map((m) => m[1])))];
 sources.forEach(evalFile);
 
 // The test shim, then every portable test namespace.
 evalFile('test/lti_model/testing.cljs');
 const tests = [];
-// Tests skipped under Scittle. Add a file here to skip it, e.g. because it needs the JVM
-// or is too slow in the browser build. Paths are relative to the repo root.
-const skipInScittle = new Set([
-  "test/lti_model/core_test.cljc", // too slow under Scittle; run it with script/test-bb
-]);
+// The tests skipped under Scittle are listed in test/skip-in-scittle.txt (paths relative to test/).
+const skipInScittle = new Set(
+  fs.readFileSync(path.join(root, 'test/skip-in-scittle.txt'), 'utf8')
+    .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    .map((l) => path.join('test', l)));
 
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

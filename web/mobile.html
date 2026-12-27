@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>lti-model REPL (touch)</title>
+    <style>
+      :root { --accent: #1a5fb4; --line: #c8c8c8; --muted: #666; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body { font-family: ui-sans-serif, system-ui, sans-serif; display: flex; flex-direction: column;
+             height: 100vh; height: 100dvh; -webkit-tap-highlight-color: transparent; }
+      button { font: inherit; touch-action: manipulation; }
+      button:disabled { opacity: 0.35; }
+      header { display: flex; align-items: center; gap: 0.4em; padding: 0.4em 0.6em;
+               border-bottom: 1px solid var(--line); }
+      header h1 { font-size: 1em; margin: 0 auto 0 0.2em; }
+      .btn { min-height: 44px; min-width: 44px; padding: 0 0.8em; border: 1px solid var(--line);
+             border-radius: 10px; background: transparent; color: inherit; }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+      #fuel-row { display: flex; align-items: center; gap: 0.35em; padding: 0.3em 0.6em;
+                  border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      #fuel-row span { margin-right: 0.3em; }
+      #fuel-row .btn { min-height: 38px; padding: 0 0.6em; }
+      #form-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+      .pane { min-height: 0; }
+      #palette-pane { flex: 0 0 32vh; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+      #palette-pane > #custom-row, #palette-pane > #ops { flex: none; }
+      #status, #tutorial { flex: none; }
+      #tree { flex: 1; min-height: 6em; overflow: auto; padding: 0.6em;
+              font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.15em; line-height: 2.4; }
+      .n { display: inline-block; padding: 0.2em 0.35em; margin: 1px; border-radius: 8px; cursor: pointer; }
+      .n.call { background: rgba(26, 95, 180, 0.10); }
+      .n.vec { background: rgba(38, 162, 105, 0.12); }
+      .n.atom { padding: 0.2em 0.25em; }
+      .n.hole { min-width: 2.4em; min-height: 2.2em; text-align: center; line-height: 1.8em;
+                border: 2px dashed #c08000; background: #fff3cd; color: #7a5200; }
+      .n.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+      #status { padding: 0.4em 0.7em; font-size: 0.95em; color: var(--muted);
+                border-top: 1px solid var(--line); min-height: 2.2em; }
+      #text-panel { flex: 0 0 22vh; min-height: 0; overflow-y: auto; padding: 0.4em 0.7em; border-top: 1px solid var(--line); }
+      #text { margin: 0 0 0.4em; white-space: pre-wrap; word-break: break-word;
+              font-family: ui-monospace, Menlo, Consolas, monospace; user-select: all; }
+      #tutorial { padding: 0.5em 0.7em; border-top: 1px solid var(--line); background: rgba(26, 95, 180, 0.08); }
+      #tutorial-text { font-size: 1em; line-height: 1.4; margin-bottom: 0.4em; }
+      .tut-buttons { display: flex; gap: 0.4em; }
+      /* Disabled buttons during the tutorial stay fully readable; the highlight is the cue. */
+      body.tut button:disabled { opacity: 1; }
+      body.tut button:disabled:not(.tut-target) { color: #888; }
+      .btn.danger { background: #c01c28; border-color: #c01c28; color: #fff; font-weight: 700; }
+      body.tut .tut-target { outline: 3px solid #f5a623; outline-offset: 2px;
+                             animation: tut-pulse 1.1s ease-in-out infinite; }
+      button.tut-target { background: #f5a623 !important; color: #111 !important; border-color: #f5a623 !important; }
+      @keyframes tut-pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.7); }
+                             100% { box-shadow: 0 0 0 12px rgba(245, 166, 35, 0); } }
+      #tut-arrow { position: fixed; z-index: 20; pointer-events: none; transform: translate(-50%, -100%);
+                   background: #f5a623; color: #111; font-weight: 700; font-size: 0.85em;
+                   padding: 0.3em 0.6em; border-radius: 8px; white-space: nowrap;
+                   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+      #tut-arrow.below { transform: translate(-50%, 0); }
+      #tut-arrow::after { content: ""; position: absolute; left: 50%; margin-left: -7px;
+                          border: 7px solid transparent; }
+      #tut-arrow.above::after { top: 100%; border-top-color: #f5a623; }
+      #tut-arrow.below::after { bottom: 100%; border-bottom-color: #f5a623; }
+      #palette { flex: 1 1 auto; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.2em 0.5em; }
+      .gh { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+            margin: 0.4em 0 0.1em; }
+      .chips { display: flex; flex-wrap: wrap; gap: 0.35em; }
+      .chip { min-height: 44px; min-width: 44px; padding: 0.3em 0.7em; border: 1px solid var(--line);
+              border-radius: 10px; background: transparent; color: inherit;
+              font-family: ui-monospace, Menlo, Consolas, monospace; text-align: left; }
+      .chip small { display: block; font-family: ui-sans-serif, system-ui, sans-serif;
+                    font-size: 0.7em; color: var(--muted); }
+      #custom-row { display: flex; gap: 0.4em; padding: 0.4em 0.5em; }
+      #custom { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace;
+                padding: 0 0.6em; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; }
+      #ops { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 0.4em;
+             border-top: 1px solid var(--line); }
+      #ops .btn { padding: 0 0.2em; font-size: 0.92em; }
+      #log-panel { flex: 0 0 22vh; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.4em 0.6em; }
+      .entry { margin-bottom: 0.5em; }
+      .entry pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .entry .src { color: var(--accent); }
+      .entry .out { color: #26a269; }
+      /* Dividers: drag one to move the boundary between the two panes on either side of it. */
+      .grip { flex: none; height: 22px; display: flex; align-items: center; justify-content: center;
+              cursor: ns-resize; touch-action: none; user-select: none; }
+      .grip::before { content: ""; width: 56px; height: 6px; border-radius: 3px; background: var(--line); }
+      .grip:active::before { background: var(--accent); }
+      body.resizing { cursor: ns-resize; user-select: none; }
+      [hidden] { display: none !important; }
+
+      @media (prefers-color-scheme: dark) {
+        :root { --accent: #78aeed; --line: #444; --muted: #aaa; }
+        body { background: #1c1c1e; color: #eee; }
+        .n.call { background: rgba(120, 174, 237, 0.16); }
+        .n.vec { background: rgba(38, 162, 105, 0.22); }
+        .n.hole { background: #4a3b10; color: #ffd66b; }
+        .btn.primary { color: #111; }
+        .entry .src { color: var(--accent); }
+      }
+    </style>
+    <script src="js/scittle.js"></script>
+    <script src="js/scittle.pprint.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>lti-model</h1>
+      <button class="btn" data-act="tut:start">Tutorial</button>
+      <button class="btn" data-act="text">Text</button>
+      <button class="btn" data-act="op:clear" data-op="clear">Clear</button>
+      <button class="btn primary" data-act="run">Run</button>
+    </header>
+
+    <div id="fuel-row">
+      <span>Fuel <b id="fuel-value">100</b></span>
+      <button class="btn" data-act="fuel:-100">−100</button>
+      <button class="btn" data-act="fuel:+100">+100</button>
+      <button class="btn" data-act="fuel:x2">×2</button>
+      <button class="btn" data-act="fuel:d2">÷2</button>
+    </div>
+
+    <div class="pane" id="form-pane">
+      <main id="tree" aria-label="The form. Tap a piece to select it."></main>
+      <div id="status" role="status"></div>
+      <div id="tutorial" hidden>
+        <div id="tutorial-text"></div>
+        <div class="tut-buttons">
+          <button class="btn danger" data-act="tut:stop">✕ Stop tutorial</button>
+        </div>
+      </div>
+    </div>
+    <div id="tut-arrow" hidden></div>
+
+    <div class="grip" id="text-grip" role="separator" aria-label="Resize the text" aria-orientation="horizontal" hidden></div>
+    <div class="pane" id="text-panel" hidden>
+      <pre id="text"></pre>
+      <button class="btn" data-act="paste">Paste a form</button>
+    </div>
+
+    <div class="grip" id="palette-grip" role="separator" aria-label="Resize the palette" aria-orientation="horizontal"></div>
+    <div class="pane" id="palette-pane">
+      <div id="palette" aria-label="Fill the selected piece"></div>
+
+      <div id="custom-row">
+        <input id="custom" type="text" autocapitalize="off" autocorrect="off" spellcheck="false"
+               placeholder="Type a name, number or string">
+        <button class="btn" data-act="custom">Use</button>
+      </div>
+
+    <nav id="ops" aria-label="Operations on the selected piece">
+      <button class="btn" data-act="op:up" data-op="up">↑ parent</button>
+      <button class="btn" data-act="op:down" data-op="down">↓ inside</button>
+      <button class="btn" data-act="op:left" data-op="left">← prev</button>
+      <button class="btn" data-act="op:right" data-op="right">→ next</button>
+      <button class="btn" data-act="op:next" data-op="next">next ?</button>
+      <button class="btn" data-act="op:add" data-op="add">+ slot</button>
+
+      <button class="btn" data-act="op:wrap" data-op="wrap">( wrap</button>
+      <button class="btn" data-act="op:unwrap" data-op="unwrap">splice</button>
+      <button class="btn" data-act="op:raise" data-op="raise">raise</button>
+      <button class="btn" data-act="op:slurp" data-op="slurp">slurp →</button>
+      <button class="btn" data-act="op:barf" data-op="barf">← barf</button>
+      <button class="btn" data-act="op:delete" data-op="delete">delete</button>
+
+      <button class="btn" data-act="op:mleft" data-op="mleft">◀ move</button>
+      <button class="btn" data-act="op:mright" data-op="mright">move ▶</button>
+      <button class="btn" data-act="op:dup" data-op="dup">copy</button>
+      <button class="btn" data-act="op:undo" data-op="undo">undo</button>
+      <button class="btn" data-act="op:redo" data-op="redo">redo</button>
+      <button class="btn" data-act="op:clear" data-op="clear">clear</button>
+    </nav>
+    </div>
+
+    <div class="grip" id="log-grip" role="separator" aria-label="Resize the log" aria-orientation="horizontal" hidden></div>
+    <section class="pane" id="log-panel" hidden>
+      <div id="log"></div>
+    </section>
+
+    <!-- The language and the REPL checker, in dependency order (the same sources as
+         index.html), then the tree model and the phone front end. -->
+    <script type="application/x-scittle" src="src/lti_model/topo.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/util.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/external_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/core.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/term.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/forms.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/run.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/mobile/tree.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/examples.cljc"></script>
+    <script type="application/x-scittle" src="app/mobile.cljs"></script>
+    <script>
+      // Dividers (.grip). Dragging one moves the boundary between the visible panes above and
+      // below it: the pane above grows by as much as the pane below shrinks, so the divider
+      // stays under the pointer and the total height is kept.
+      (function () {
+        var FLOOR = 40, drag = null;
+
+        function visiblePanes() {
+          return Array.prototype.filter.call(document.querySelectorAll(".pane"),
+                                             function (p) { return !p.hidden; });
+        }
+
+        function neighbours(grip) {
+          var above = null, below = null;
+          visiblePanes().forEach(function (p) {
+            var pos = grip.compareDocumentPosition(p);
+            if (pos & Node.DOCUMENT_POSITION_PRECEDING) above = p;          // last one above
+            else if (pos & Node.DOCUMENT_POSITION_FOLLOWING && !below) below = p;  // first one below
+          });
+          return { above: above, below: below };
+        }
+
+        // The smallest a pane may be: the palette cannot shrink so far that its input row
+        // and toolbar are cut off.
+        function minFor(pane) {
+          if (pane.id !== "palette-pane") return FLOOR;
+          return FLOOR + ["custom-row", "ops"].reduce(function (sum, id) {
+            return sum + document.getElementById(id).offsetHeight;
+          }, 0);
+        }
+
+        function endDrag(e) {
+          if (!drag) return;
+          drag.grip.releasePointerCapture(e.pointerId);
+          drag = null;
+          document.body.classList.remove("resizing");
+        }
+
+        document.querySelectorAll(".grip").forEach(function (grip) {
+          grip.addEventListener("pointerdown", function (e) {
+            var n = neighbours(grip);
+            if (!n.above || !n.below) return;
+            var ha = n.above.getBoundingClientRect().height,
+                hb = n.below.getBoundingClientRect().height;
+            // Both panes take explicit heights, so the divider can move between them.
+            n.above.style.flex = "0 1 " + ha + "px";
+            n.below.style.flex = "0 1 " + hb + "px";
+            drag = { grip: grip, a: n.above, b: n.below, y: e.clientY, ha: ha, hb: hb,
+                     minA: minFor(n.above), minB: minFor(n.below) };
+            grip.setPointerCapture(e.pointerId);
+            document.body.classList.add("resizing");
+            e.preventDefault();
+          });
+          grip.addEventListener("pointermove", function (e) {
+            if (!drag || drag.grip !== grip) return;
+            var total = drag.ha + drag.hb;
+            var a = Math.min(total - drag.minB,
+                             Math.max(drag.minA, drag.ha + (e.clientY - drag.y)));
+            drag.a.style.flex = "0 1 " + a + "px";
+            drag.b.style.flex = "0 1 " + (total - a) + "px";
+            window.dispatchEvent(new Event("resize"));  // keeps the tutorial arrow in place
+          });
+          grip.addEventListener("pointerup", endDrag);
+          grip.addEventListener("pointercancel", endDrag);
+        });
+      })();
+    </script>
+  </body>
+</html>
