@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>lti-model Neovim</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body { display: flex; flex-direction: column; font-family: ui-sans-serif, system-ui, sans-serif; }
+      header { padding: 0.5em 1em; border-bottom: 1px solid #ccc; font-size: 0.95em; }
+      #editor { flex: 1; min-height: 0; }
+      #cmdline, #messages { padding: 0.2em 1em; min-height: 1.2em; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; white-space: pre-wrap; }
+      #status { padding: 0.3em 1em; border-top: 1px solid #ccc; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; }
+    </style>
+    <link rel="stylesheet" href="nvim/app.bundle.css">
+    <script src="js/scittle.js"></script>
+    <script src="js/scittle.pprint.js"></script>
+  </head>
+  <body>
+    <header>lti-model: Neovim in the browser, with the lti language server</header>
+    <div id="editor"></div>
+    <div id="cmdline"></div>
+    <div id="messages"></div>
+    <div id="status">Loading Neovim…</div>
+
+    <!-- The language server and the lti-model sources it needs, in dependency order (as web/lsp.html). -->
+    <script type="application/x-scittle" src="src/lti_model/topo.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/util.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/external_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/core.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/lsp/forms.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/lsp/server.cljc"></script>
+    <script type="application/x-scittle" src="nvim/lsp_bridge.cljs"></script>
+
+    <script type="module" src="nvim/app.bundle.js"></script>
+  </body>
+</html>

@@ -20,3 +20,11 @@ pom.xml.asc
 /web/js/
 /web/src
 /_site/
+
+# Browser Neovim: fetched by script/web-fetch-nvim.
+/web/nvim/build/
+/web/nvim/assets/
+/web/nvim/app.bundle.js
+/web/nvim/app.bundle.css
+/web/nvim/codicon.ttf
+/web/nvim/editor.worker.js
