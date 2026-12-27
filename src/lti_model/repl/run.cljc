@@ -42,6 +42,14 @@
         v (lti/eval-form form opts)]
     {:type (pr-str t) :elab (u/ret-e r) :value v}))
 
+(defn check-type
+  "The type of one form, checked but not evaluated: {:type \"Int\"}, or {:error msg}."
+  [form]
+  (try
+    {:type (pr-str (lti/unparse-type (u/ret-t (check-quietly form (assoc type-opts :lti-model/interrupt (new-interrupt-flag)))) type-opts))}
+    (catch #?(:clj Throwable :scittle :default) e
+      {:error (or (ex-message e) (str e))})))
+
 (defn run-form
   "Checks and evaluates one form, as one submission. flag is its interrupt flag
    (see new-interrupt-flag); a fresh one is used when none is given. Returns

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>lti-model REPL (touch)</title>
+    <style>
+      :root { --accent: #1a5fb4; --line: #c8c8c8; --muted: #666; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body { font-family: ui-sans-serif, system-ui, sans-serif; display: flex; flex-direction: column;
+             height: 100vh; height: 100dvh; -webkit-tap-highlight-color: transparent; }
+      button { font: inherit; touch-action: manipulation; }
+      button:disabled { opacity: 0.35; }
+      header { display: flex; align-items: center; gap: 0.4em; padding: 0.4em 0.6em;
+               border-bottom: 1px solid var(--line); }
+      header h1 { font-size: 1em; margin: 0 auto 0 0.2em; }
+      .btn { min-height: 44px; min-width: 44px; padding: 0 0.8em; border: 1px solid var(--line);
+             border-radius: 10px; background: transparent; color: inherit; }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+      #tree { flex: 1; min-height: 6em; overflow: auto; padding: 0.6em;
+              font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.15em; line-height: 2.4; }
+      .n { display: inline-block; padding: 0.2em 0.35em; margin: 1px; border-radius: 8px; cursor: pointer; }
+      .n.call { background: rgba(26, 95, 180, 0.10); }
+      .n.vec { background: rgba(38, 162, 105, 0.12); }
+      .n.atom { padding: 0.2em 0.25em; }
+      .n.hole { min-width: 2.4em; min-height: 2.2em; text-align: center; line-height: 1.8em;
+                border: 2px dashed #c08000; background: #fff3cd; color: #7a5200; }
+      .n.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+      #status { padding: 0.4em 0.7em; font-size: 0.95em; color: var(--muted);
+                border-top: 1px solid var(--line); min-height: 2.2em; }
+      #text-panel { padding: 0.4em 0.7em; border-top: 1px solid var(--line); }
+      #text { margin: 0 0 0.4em; white-space: pre-wrap; word-break: break-word;
+              font-family: ui-monospace, Menlo, Consolas, monospace; user-select: all; }
+      #palette { max-height: 32vh; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.2em 0.5em; }
+      .gh { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+            margin: 0.4em 0 0.1em; }
+      .chips { display: flex; flex-wrap: wrap; gap: 0.35em; }
+      .chip { min-height: 44px; min-width: 44px; padding: 0.3em 0.7em; border: 1px solid var(--line);
+              border-radius: 10px; background: transparent; color: inherit;
+              font-family: ui-monospace, Menlo, Consolas, monospace; text-align: left; }
+      .chip small { display: block; font-family: ui-sans-serif, system-ui, sans-serif;
+                    font-size: 0.7em; color: var(--muted); }
+      #custom-row { display: flex; gap: 0.4em; padding: 0.4em 0.5em; }
+      #custom { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace;
+                padding: 0 0.6em; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; }
+      #ops { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 0.4em;
+             border-top: 1px solid var(--line); }
+      #ops .btn { padding: 0 0.2em; font-size: 0.92em; }
+      #log-panel { max-height: 22vh; overflow-y: auto; border-top: 1px solid var(--line); padding: 0.4em 0.6em; }
+      .entry { margin-bottom: 0.5em; }
+      .entry pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .entry .src { color: var(--accent); }
+      .entry .out { color: #26a269; }
+      [hidden] { display: none !important; }
+
+      @media (prefers-color-scheme: dark) {
+        :root { --accent: #78aeed; --line: #444; --muted: #aaa; }
+        body { background: #1c1c1e; color: #eee; }
+        .n.call { background: rgba(120, 174, 237, 0.16); }
+        .n.vec { background: rgba(38, 162, 105, 0.22); }
+        .n.hole { background: #4a3b10; color: #ffd66b; }
+        .btn.primary { color: #111; }
+        .entry .src { color: var(--accent); }
+      }
+    </style>
+    <script src="js/scittle.js"></script>
+    <script src="js/scittle.pprint.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>lti-model</h1>
+      <button class="btn" data-act="text">Text</button>
+      <button class="btn primary" data-act="run">Run</button>
+    </header>
+
+    <main id="tree" aria-label="The form. Tap a piece to select it."></main>
+
+    <div id="status" role="status"></div>
+
+    <div id="text-panel" hidden>
+      <pre id="text"></pre>
+      <button class="btn" data-act="paste">Paste a form</button>
+    </div>
+
+    <div id="palette" aria-label="Fill the selected piece"></div>
+
+    <div id="custom-row">
+      <input id="custom" type="text" autocapitalize="off" autocorrect="off" spellcheck="false"
+             placeholder="Type a name, number or string">
+      <button class="btn" data-act="custom">Use</button>
+    </div>
+
+    <nav id="ops" aria-label="Operations on the selected piece">
+      <button class="btn" data-act="op:up" data-op="up">↑ parent</button>
+      <button class="btn" data-act="op:down" data-op="down">↓ inside</button>
+      <button class="btn" data-act="op:left" data-op="left">← prev</button>
+      <button class="btn" data-act="op:right" data-op="right">→ next</button>
+      <button class="btn" data-act="op:next" data-op="next">next ?</button>
+      <button class="btn" data-act="op:add" data-op="add">+ slot</button>
+
+      <button class="btn" data-act="op:wrap" data-op="wrap">( wrap</button>
+      <button class="btn" data-act="op:unwrap" data-op="unwrap">splice</button>
+      <button class="btn" data-act="op:raise" data-op="raise">raise</button>
+      <button class="btn" data-act="op:slurp" data-op="slurp">slurp →</button>
+      <button class="btn" data-act="op:barf" data-op="barf">← barf</button>
+      <button class="btn" data-act="op:delete" data-op="delete">delete</button>
+
+      <button class="btn" data-act="op:mleft" data-op="mleft">◀ move</button>
+      <button class="btn" data-act="op:mright" data-op="mright">move ▶</button>
+      <button class="btn" data-act="op:dup" data-op="dup">copy</button>
+      <button class="btn" data-act="op:undo" data-op="undo">undo</button>
+      <button class="btn" data-act="op:redo" data-op="redo">redo</button>
+    </nav>
+
+    <section id="log-panel" hidden>
+      <div id="log"></div>
+    </section>
+
+    <!-- The language and the REPL checker, in dependency order (the same sources as
+         index.html), then the tree model and the phone front end. -->
+    <script type="application/x-scittle" src="src/lti_model/topo.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/util.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/external_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/core.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/term.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/forms.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/run.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/mobile/tree.cljc"></script>
+    <script type="application/x-scittle" src="app/mobile.cljs"></script>
+  </body>
+</html>

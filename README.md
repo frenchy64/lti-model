@@ -2,6 +2,15 @@
 
 [REPL web app](https://frenchy64.github.io/lti-model/)
 [LSP web app](https://frenchy64.github.io/lti-model/lsp.html)
+[Phone REPL](https://frenchy64.github.io/lti-model/mobile.html): a touch editor that builds the form as a tree (see below)
+
+## Phone REPL
+
+`web/mobile.html` is a REPL for touch screens that edits the form as a tree instead of text,
+so a form is always well formed and no parentheses need typing. Tap a piece to select it, then
+use the toolbar (wrap, splice, raise, slurp, barf, copy, delete, move, undo) or fill it from the
+palette. Each `?` is a hole to fill before the form runs. The tree operations are in
+`src/lti_model/mobile/tree.cljc`, and are unit tested with the other portable tests.
 
 ## Language server
 
