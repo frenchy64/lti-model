@@ -1199,6 +1199,7 @@
   ;(prn "cop" (unparse-type cop))
   ;(prn "P" (unparse-type P))
   ;(prn "cargs" (mapv unparse-type cargs))
+  (u/check-interrupt!)
   (case (:op cop)
     :Intersection (let [successes (keep #(solve-app P % cargs opts) (:types cop))
                         _ (when (empty? successes)
@@ -1211,7 +1212,8 @@
              {:rng-t (make-U rng-ts)
               :interface (make-I (map :interface sols))})
     :Base (throw (ex-info (str "Cannot invoke " (unparse-type cop opts))
-                          {type-error-kw true}))
+                          {type-error-kw true
+                           ::u/callee (unparse-type cop opts)}))
     :Closure (let [rifn (check-symbolic-closure
                           (u/make-IFn
                             (u/make-Fn cargs P))
@@ -1565,7 +1567,7 @@
 
 #_
 (t/ann check [P Env E :-> T])
-(defn check [P env e opts]
+(defn- check* [P env e opts]
   {:pre [(u/Type? P)
          (map? env)]
    :post [(u/Result? %)]}
@@ -1726,12 +1728,29 @@
                                           "\nArguments:\n" (apply str (map #(println-str (str "\t" %)) (map #(unparse-type % opts) cargs)))
                                           "Expected:\n\t" (unparse-type P opts)
                                           "\n\nin:\n\t" e)
-                                     {type-error-kw true}))))))
-    ((some-fn integer? string?) e) (let [t (u/type-for-value e)
+                                     {type-error-kw true
+                                      ::u/function (unparse-type cop opts)
+                                      ::u/arguments (mapv (fn [f t] [f (unparse-type t opts)])
+                                                          (rest e) cargs)
+                                      ::u/provenance (mapv (comp vec u/sources-of) cargs)
+                                      ::u/expected (unparse-type P opts)}))))))
+    ((some-fn integer? string?) e) (let [t (u/with-source (u/type-for-value e) e)
                                          m (smallest-matching-super t P opts)]
                                      (u/->Result e
                                                  (check-match t P m e opts)))
     :else (assert nil (str "Bad expression in check: " (pr-str e)))))
+
+; Type errors raised anywhere below are tagged with the innermost form being
+; checked, so the error report can point at it.
+(defn check [P env e opts]
+  (try
+    (check* P env e opts)
+    (catch #?(:clj clojure.lang.ExceptionInfo :scittle :default) ex
+      (if (and (u/type-error? ex) (not (contains? (ex-data ex) ::u/loc)))
+        (throw (ex-info (ex-message ex)
+                        (assoc (ex-data ex) ::u/loc e)
+                        ex))
+        (throw ex)))))
 
 ;assumes form is well-typed
 (defn eval-form

@@ -3,6 +3,15 @@
 
 (def type-error-kw ::type-error)
 
+; Keys in the ex-data of a type error, used by lti-model.errors to explain it.
+; ::loc is the innermost form being checked when the error was raised.
+; ::actual and ::expected are unparsed types, ::function and ::arguments
+; (a vector of [form type]) are for failed applications.
+
+(defn type-error? [e]
+  (boolean (and #?(:clj (instance? clojure.lang.ExceptionInfo e) :scittle (some? (ex-data e)))
+                (type-error-kw (ex-data e)))))
+
 (defn make-exception
   "A new exception with message msg (a Java Exception on the JVM, a js/Error in Scittle)."
   [msg]
@@ -622,7 +631,9 @@
   (throw (ex-info
            (str msg "\nActual:\n\t" (print-str (unparse-type t)) "\nExpected:\n\t" (print-str (unparse-type P))
                 "\nin:\n\t" e)
-           {type-error-kw true})))
+           {type-error-kw true
+            ::actual (unparse-type t)
+            ::expected (unparse-type P)})))
 
 (defn indent-str-by [ind s]
   (apply str
@@ -681,3 +692,19 @@
                (some (fn [s] (subtype-Fn? s %))
                      (:methods s)))
             ms)))
+
+(defn with-source
+  "The type t, remembering the source form e it was checked from. The source is
+   metadata, so it does not change the type's equality."
+  [t e]
+  (vary-meta t assoc ::source e))
+
+(defn sources-of
+  "The source forms that the members of the type t were checked from, in order. A
+   union's members and a sequence's element type carry their own sources."
+  [t]
+  (cond
+    (contains? (meta t) ::source) [(::source (meta t))]
+    (= :Union (:op t)) (vec (mapcat sources-of (:types t)))
+    (= :Seq (:op t)) (sources-of (:type t))
+    :else []))

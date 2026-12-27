@@ -24,7 +24,8 @@
      "(U A B) unions, (I A B) intersections, (All [a] T) polymorphism, (Rec [a] T)",
      "recursion. In an (ann e T), ? means \"infer this part\".",
      "",
-     "Commands: :help  :shortcuts  :types  :elab [on|off]  :reload  :quit",
+     #?(:clj "Commands: :help  :shortcuts  :types  :elab [on|off]  :step  :reload  :quit"
+        :scittle "Commands: :help  :shortcuts  :types  :elab [on|off]  :reload  :quit"),
      #?@(:clj ["Ctrl-C clears the line. Ctrl-D quits on an empty line."
                "Up/Down recall earlier forms. Enter adds a line while a form is unfinished."]
          :scittle ["Enter runs a finished form; Shift-Enter adds a line. Up/Down recall earlier forms."])]))
