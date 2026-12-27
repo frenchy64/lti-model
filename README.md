@@ -1,6 +1,7 @@
 # lti-model
 
-[Web app](https://frenchy64.github.io/lti-model/)
+[REPL web app](https://frenchy64.github.io/lti-model/)
+[LSP web app](https://frenchy64.github.io/lti-model/lsp.html)
 
 ## Language server
 

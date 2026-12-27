@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>lti-model LSP demo</title>
+    <style>
+      body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; padding: 1em;
+             display: flex; flex-direction: column; gap: 0.75em; height: 100vh; box-sizing: border-box; }
+      h1 { font-size: 1.1em; margin: 0; }
+      #form { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.95em;
+              width: 100%; box-sizing: border-box; height: 6em; resize: vertical; }
+      #buttons { display: flex; flex-wrap: wrap; gap: 0.4em; }
+      #log { flex: 1; overflow-y: auto; border: 1px solid #ccc; padding: 0.5em;
+             font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; }
+      .entry { margin-bottom: 0.6em; }
+      .entry .dir { font-weight: bold; }
+      .entry .dir.out { color: #1a5fb4; }
+      .entry .dir.in { color: #26a269; }
+      .entry .dir.note { color: #888; }
+      .entry pre { margin: 0.2em 0 0; white-space: pre-wrap; word-break: break-word; }
+    </style>
+    <script src="js/scittle.js"></script>
+    <script src="js/scittle.pprint.js"></script>
+  </head>
+  <body>
+    <h1>lti-model language server: request and response</h1>
+    <textarea id="form" spellcheck="false">(inc 1)
+(inc "x")</textarea>
+    <div id="buttons">
+      <button data-event="initialize">initialize (request)</button>
+      <button data-event="didOpen">didOpen (text)</button>
+      <button data-event="didChange">didChange (text)</button>
+      <button data-event="didSave">didSave</button>
+      <button data-event="didClose">didClose</button>
+      <button data-event="shutdown">shutdown (request)</button>
+      <button id="new-server">new server</button>
+      <button id="clear">clear log</button>
+    </div>
+    <div id="log"></div>
+
+    <!-- The language server and the lti-model sources it needs, in dependency order.
+         The same .cljc files the tests and the REPL load (see web/index.html). -->
+    <script type="application/x-scittle" src="src/lti_model/topo.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/util.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/external_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/core.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/lsp/forms.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/lsp/server.cljc"></script>
+
+    <!-- The demo page. -->
+    <script type="application/x-scittle" src="app/lsp.cljs"></script>
+  </body>
+</html>
