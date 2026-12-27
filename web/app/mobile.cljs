@@ -7,6 +7,7 @@
    files the other front ends use."
   (:require [clojure.string :as str]
             [lti-model.core :as lti]
+            [lti-model.examples :as ex]
             [lti-model.mobile.tree :as t]
             [lti-model.repl.run :as run]))
 
@@ -135,6 +136,10 @@
              ["Names" (for [n '[x y z f g n xs k]] {:label (str n) :node n})]
              ["Numbers" (for [i (range 10)] {:label (str i) :node i})]
              ["Types" (type-items sel tree)]
+             ["Examples"
+              (for [e ex/examples]
+                {:label (str "▸ " (:name e)) :node (:expr e) :example e
+                 :sub (str "fuel ≈ " (:fuel e))})]
              ["Functions and values"
               (for [[sym ty] (sort-by (comp str key) lti/constant-type)]
                 {:label (str sym) :node sym
@@ -341,7 +346,15 @@
   (let [item (nth (flat-items @state) i nil)]
     (when item
       (reset! message nil)
-      (fill-node! (:node item)))))
+      (fill-node! (:node item))
+      (when-let [e (:example item)]
+        (let [need (:fuel e)
+              short? (or (string? need) (< @fuel need))]
+          (reset! message
+                  (str (:explanation e) " It needs about " need " fuel"
+                       (if short?
+                         (str ", and you have " @fuel ". Press ×2 or +100 for more.")
+                         "."))))))))
 
 (defn- run! []
   (let [tree (:tree @state)]
