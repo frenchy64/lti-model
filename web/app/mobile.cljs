@@ -97,7 +97,7 @@
     (cond
       (= t/hole n) (str "<span class=\"n hole" selc "\"" attr ">?</span>")
       (or (seq? n) (vector? n))
-      (let [[open close] (if (seq? n) ["(" ")"] ["[" "]"])
+      (let [[open close] (cond (t/anon? n) ["#(" ")"] (seq? n) ["(" ")"] :else ["[" "]"])
             kids (map-indexed (fn [i k] (node-html k (conj path i) sel)) (t/children n))]
         (str "<span class=\"n " (if (seq? n) "call" "vec") selc "\"" attr ">"
              open (str/join " " kids) close "</span>"))
@@ -109,6 +109,7 @@
    "wrap" t/wrap, "unwrap" t/unwrap, "raise" t/raise, "slurp" t/slurp, "barf" t/barf
    "dup" t/duplicate, "delete" t/delete, "add" t/append-hole
    "mleft" #(t/move % -1), "mright" #(t/move % 1)
+   "clear" #(t/set-tree % t/hole)
    "undo" t/undo, "redo" t/redo})
 
 (defn- type-items [sel tree]
@@ -132,13 +133,14 @@
                        {:label "[ ]" :node []}
                        {:label "fn" :node (list 'fn ['x] t/hole)}
                        {:label "let" :node (list 'let ['x t/hole] t/hole)}
-                       {:label "ann" :node (list 'ann t/hole t/hole)}]]
+                       {:label "ann" :node (list 'ann t/hole t/hole)}
+                       {:label "#( )" :node (list 'fn* ['%] (list t/hole))}]]
              ["Names" (for [n '[x y z f g n xs k]] {:label (str n) :node n})]
              ["Numbers" (for [i (range 10)] {:label (str i) :node i})]
              ["Types" (type-items sel tree)]
              ["Examples"
               (for [e ex/examples]
-                {:label (str "▸ " (:name e)) :node (:expr e) :example e
+                {:label (str "▸ " (:name e)) :node (t/from-form (:expr e)) :example e
                  :sub (str "fuel ≈ " (:fuel e))})]
              ["Functions and values"
               (for [[sym ty] (sort-by (comp str key) lti/constant-type)]
@@ -226,17 +228,18 @@
 
 (defn- diff-path
   "The path of the first node where a and b differ, or nil when they are equal. A parent
-   whose child count differs is itself the difference."
+   whose child count differs is itself the difference. Paths are tree paths (t/children)."
   [a b path]
-  (cond
-    (= a b) nil
-    (and (seq? a) (seq? b) (not= (count a) (count b)) (= t/hole (first a)))
-    (conj path 0)
-    (and (or (seq? a) (vector? a))
-         (= (seq? a) (seq? b)) (= (vector? a) (vector? b))
-         (= (count a) (count b)))
-    (some (fn [i] (diff-path (nth a i) (nth b i) (conj path i))) (range (count a)))
-    :else path))
+  (let [ca (t/children a), cb (t/children b)]
+    (cond
+      (= a b) nil
+      (and (seq? a) (seq? b) (not= (count ca) (count cb)) (= t/hole (first ca)))
+      (conj path 0)
+      (and (or (seq? a) (vector? a))
+           (= (seq? a) (seq? b)) (= (vector? a) (vector? b))
+           (= (count ca) (count cb)))
+      (some (fn [i] (diff-path (nth ca i) (nth cb i) (conj path i))) (range (count ca)))
+      :else path)))
 
 (defn- qs [sel] (js/document.querySelector sel))
 

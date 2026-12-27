@@ -122,3 +122,28 @@
     (is (= [] (t/locals-in-scope tree []))))
   (testing "a node's own binders are not in scope for it"
     (is (= [] (t/locals-in-scope (t/from-form '(fn [x] 1)) [])))))
+
+(deftest anon-fn-test
+  (testing "the reader's expansion of #(...) reads back as #(...), with % parameters"
+    (is (= '(fn* [%] (inc %)) (t/from-form '(fn* [p1__1#] (inc p1__1#)))))
+    (is (= '(fn* [%1 %2] (+ %1 %2)) (t/from-form '(fn* [p1__1# p2__2#] (+ p1__1# p2__2#)))))
+    (is (= '(fn* [] (42)) (t/from-form '(fn* [] (42)))))
+    (is (= '(fn* [%] (inc %)) (t/from-form '(fn* [%1#] (inc %1#)))) "the reader of some hosts names them %1#"))
+  (testing "to-text writes #(...), and the text reads back to the same tree"
+    (is (= "#(inc %)" (t/to-text '(fn* [%] (inc %)))))
+    (is (= "#(+ %1 %2)" (t/to-text '(fn* [%1 %2] (+ %1 %2)))))
+    (is (= '(fn* [%] (inc %)) (t/from-form (t/from-form '(fn* [%] (inc %)))))))
+  (testing "the children of #(...) are the elements of its call; the parameters are not one"
+    (is (= [(symbol "inc") '%] (t/children (t/from-form '(fn* [%] (inc %))))))
+    (is (false? (t/anon? '(fn* [x] x))) "a named fn* is an ordinary call"))
+  (testing "filling the body of #(...) keeps the parameters"
+    (is (= '(fn* [%] (%)) (:tree (t/fill (st '(fn* [%] (?)) [0]) '%)))))
+  (testing "% is in scope in the body of #(...)"
+    (is (= '[%] (t/locals-in-scope (t/from-form '(fn* [%] (inc %))) [0])))))
+
+(deftest clear-test
+  (let [s (st '(map inc [1 2]))]
+    (is (= t/hole (:tree (t/set-tree s t/hole))) "the whole form becomes a hole")
+    (is (= '(map inc [1 2]) (:tree (t/undo (t/set-tree s t/hole)))) "and clearing can be undone")
+    (let [h (t/new-state t/hole)]
+      (is (identical? h (t/set-tree h t/hole)) "clearing a hole changes nothing"))))

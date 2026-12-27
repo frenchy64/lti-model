@@ -18,15 +18,29 @@
 (defn- vec-node? [x] (vector? x))
 (defn- parent-node? [x] (or (seq-node? x) (vec-node? x)))
 
+(defn anon?
+   "True for an anonymous function, #(...), written as (fn* [%...] (f ...)): its parameters
+   are % symbols only (%, %1, %2, ...) and its body is one call. Its children are the
+   elements of that call, so #(inc %) has the children inc and %, shown inside #( ). The
+   parameter vector is not a child, so it cannot be selected apart from the function."
+  [x]
+  (and (seq-node? x) (= 3 (count x)) (= 'fn* (first x)) (vector? (second x))
+       (every? #(and (symbol? %) (re-matches #"%\d*" (name %))) (second x))
+       (seq-node? (nth x 2))))
+
 (defn children
   "The child nodes of x, as a vector. Atoms have none."
   [x]
-  (if (parent-node? x) (vec x) []))
+  (cond (anon? x) (vec (nth x 2))
+        (parent-node? x) (vec x)
+        :else []))
 
 (defn rebuild
-  "x with its children replaced by kids. Lists stay lists and vectors stay vectors."
+  "x with its children replaced by kids. Lists stay lists and vectors stay vectors. An
+   anonymous function keeps its parameters."
   [x kids]
-  (cond (seq-node? x) (apply list kids)
+  (cond (anon? x) (list 'fn* (second x) (apply list kids))
+        (seq-node? x) (apply list kids)
         (vec-node? x) (vec kids)
         :else x))
 
@@ -303,7 +317,7 @@
   [node]
   (when (and (seq-node? node) (seq node) (vector? (second node)))
     (case (first node)
-      fn (filter symbol? (second node))
+      (fn fn*) (filter symbol? (second node))
       let (keep-indexed (fn [i x] (when (and (even? i) (symbol? x)) x)) (second node))
       nil)))
 
@@ -318,11 +332,42 @@
 
 ;; Text in and out.
 
+(defn- expanded-index
+  "The position k of a parameter the reader gives a #(...), such as p2__17# or %2#, or nil.
+   Readers differ in the gensym they use, so both forms are accepted."
+  [x]
+  (when (symbol? x)
+    (let [n (name x)]
+      (or (second (re-matches #"p(\d+)__\d+#?" n))
+          (second (re-matches #"%(\d+)#" n))))))
+
+(defn- expanded-anon?
+  "True for (fn* [p1__3#] ...), what the reader makes of #(...)."
+  [form]
+  (and (seq-node? form) (= 'fn* (first form)) (vector? (second form))
+       (every? expanded-index (second form))))
+
+(defn- unexpand-anon
+  "The #(...) that the reader expanded to (fn* [p1__3#] body): its parameters are named
+   % when there is one, else %1, %2, ... by position, so the form reads back as #(...)."
+  [[_ params & body]]
+  (let [n (count params)
+        rename (fn rn [x]
+                 (if-let [k (expanded-index x)]
+                   (if (= 1 n) '% (symbol (str "%" k)))
+                   (cond (seq-node? x) (apply list (map rn x))
+                         (vector? x) (mapv rn x)
+                         :else x)))]
+    (apply list 'fn* (mapv rename params) (map rename body))))
+
 (defn from-form
   "A tree from a form read from text. The symbol ? reads as a hole, so the text of a
-   partly written form (like (inc ?)) can be pasted in."
+   partly written form (like (inc ?)) can be pasted in. A #(...) keeps its % parameters:
+   the reader's expansion of it is read back as #(...)."
   [form]
   (cond (= '? form) hole
+        (anon? form) (list 'fn* (second form) (from-form (nth form 2)))
+        (expanded-anon? form) (from-form (unexpand-anon form))
         (seq-node? form) (rebuild form (mapv from-form form))
         (vec-node? form) (mapv from-form form)
         :else form))
@@ -331,6 +376,7 @@
   "The text of the tree, with each hole written as ?. Meant for display and copying."
   [tree]
   (cond (= hole tree) "?"
+        (anon? tree) (str "#(" (str/join " " (map to-text (children tree))) ")")
         (parent-node? tree)
         (let [inner (str/join " " (map to-text (children tree)))]
           (if (seq-node? tree) (str "(" inner ")") (str "[" inner "]")))

@@ -65,7 +65,7 @@
    {:name "check-test L91"
     :expr '(ann 1 Int)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "check-test L222"
@@ -138,7 +138,7 @@
    {:name "check-test L96"
     :expr '(ann [1 2] Int)
     :explanation "The checker rejects this: the expression has type (Seq Int), but Int
-                 is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "reserved-symbol-test L234"
@@ -156,7 +156,7 @@
    {:name "check-test L140"
     :expr '(ann (id 1) Int)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L160"
@@ -196,7 +196,7 @@
     :explanation "The top-level annotation puts the checker in checking mode: the
                  expression is checked against Num, and the check passes. Overloaded
                  arithmetic: +' accepts Int or Num. Integers give Int, Num-annotated
-                 arguments give Num, and + (Int only) rejects Num arguments. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 arguments give Num, and + (Int only) rejects Num arguments."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L118"
@@ -230,7 +230,7 @@
     :explanation "The top-level annotation puts the checker in checking mode: the
                  expression is checked against Num, and the check passes. Overloaded
                  arithmetic: +' accepts Int or Num. Integers give Int, Num-annotated
-                 arguments give Num, and + (Int only) rejects Num arguments. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 arguments give Num, and + (Int only) rejects Num arguments."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L98"
@@ -242,7 +242,7 @@
    {:name "check-test L145"
     :expr '(ann (app id 1) Int)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L134"
@@ -254,13 +254,13 @@
    {:name "check-test L141"
     :expr '(ann (id 1) (Seq Int))
     :explanation "The checker rejects this: the arguments Int do not match what the
-                 function (All [a] [a :-> a]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 function (All [a] [a :-> a]) takes."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "id-cast-test L264"
     :expr '(ann id [Any :-> Any])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "overload-higher-order L1820"
@@ -278,7 +278,7 @@
    {:name "check-test L124"
     :expr '(ann ((fn [x] x) 2) Int)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.1 L1152"
@@ -297,37 +297,37 @@
    {:name "check-test L122"
     :expr '(ann ((fn [x] [x]) 2) Int)
     :explanation "The checker rejects this: the expression has type (Seq Int), but Int
-                 is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 is expected."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "check-test L146"
     :expr '(ann (app id 1) (Seq Int))
     :explanation "The checker rejects this: the arguments (All [a] [a :-> a]) Int do not
-                 match what the function (All [a b] [[a :-> b] a :-> b]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 match what the function (All [a b] [[a :-> b] a :-> b]) takes."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "id-cast-test L260"
     :expr '(ann id [Nothing :-> Any])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L266"
     :expr '(ann id [Any :-> Nothing])
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but [Any :-> Nothing] is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 but [Any :-> Nothing] is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "id-cast-test L268"
     :expr '(ann id [Int :-> Nothing])
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but [Int :-> Nothing] is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 but [Int :-> Nothing] is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "id-cast-test L270"
     :expr '(ann id [Nothing :-> Int])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L303"
@@ -357,7 +357,7 @@
    {:name "check-test L150"
     :expr '(ann (app (fn [x] x) 1) Int)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L173"
@@ -383,13 +383,13 @@
    {:name "check-test L111"
     :expr '(ann (fn [x] x) [Int :-> Int])
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "id-cast-test L262"
     :expr '(ann id [Nothing :-> Nothing])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L308"
@@ -438,31 +438,31 @@
    {:name "id-cast-test L258"
     :expr '(ann id (All [a b c] [a :-> a]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L112"
     :expr '(ann (fn [x] x) [Int :-> Nothing])
     :explanation "The checker rejects this: the expression has type Int, but Nothing is
-                 expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected."
     :type-checks? false :diverges? false :fuel 5}
 
    {:name "check-test L116"
     :expr '(ann (fn [x] [1 2]) [Int :-> Int])
     :explanation "The checker rejects this: the expression has type (Seq Int), but Int
-                 is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L151"
     :expr '(ann (app (fn [x] x) 1) (Seq Int))
     :explanation "The checker rejects this: the arguments (Closure {} (fn [x] x)) Int do
-                 not match what the function (All [a b] [[a :-> b] a :-> b]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 not match what the function (All [a b] [[a :-> b] a :-> b]) takes."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "check-test L156"
     :expr '(ann (comp inc inc) [Int :-> Int])
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "eval-test L243"
@@ -492,31 +492,31 @@
    {:name "id-cast-test L255"
     :expr '(ann (fn [x] x) (All [a] [a :-> a]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 10}
 
    {:name "id-cast-test L282"
     :expr '(ann id (All [a b] [(I a b) :-> a]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L288"
     :expr '(ann id (All [a b] [a :-> (I a b)]))
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but (All [a b] [a :-> (I b a)]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 but (All [a b] [a :-> (I b a)]) is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L162"
     :expr '(ann (app0 (fn [x] x)) [Int :-> Int])
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L165"
     :expr '(ann (app0 (fn [x] x)) [Num :-> Num])
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1157"
@@ -538,7 +538,7 @@
                  expression is checked against [[Int :-> Int] Int :-> Int], and the
                  check passes. Higher-order polymorphic functions (reduce, appid)
                  applied to other functions. The checker synthesizes the result type of
-                 each application. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 each application."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1768"
@@ -546,7 +546,7 @@
     :explanation "The top-level annotation puts the checker in checking mode: the
                  expression is checked against (All [a] [[a :-> a] a :-> a]), and the
                  check passes. Polymorphic upcasts: app and id annotated with (All ...)
-                 types. A sound upcast checks; an unsound one (tc-err) is rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 types. A sound upcast checks; an unsound one (tc-err) is rejected."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "reduce-test L1023"
@@ -575,7 +575,7 @@
     :explanation "The top-level annotation puts the checker in checking mode: the
                  expression is checked against (All [b a] [[a :-> b] a :-> b]), and the
                  check passes. Polymorphic upcasts: app and id annotated with (All ...)
-                 types. A sound upcast checks; an unsound one (tc-err) is rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 types. A sound upcast checks; an unsound one (tc-err) is rejected."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "check-test L109"
@@ -587,31 +587,31 @@
    {:name "check-test L195"
     :expr '(ann ((comp (fn [x] x) (fn [x] x)) 1) Int)
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L224"
     :expr '(ann (fn [a b c] c) [Int :-> Int :-> Int])
     :explanation "The function type is malformed: Extra arguments after :-> in function
-                 type: (:-> Int). The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 type: (:-> Int)."
     :type-checks? false :diverges? false :fuel 1}
 
    {:name "id-cast-test L272"
     :expr '(ann id (All [a b] [(U a b) :-> (U a b)]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L274"
     :expr '(ann id (All [a b] [(I a b) :-> (I a b)]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L276"
     :expr '(ann id (All [a b] [(I a b) :-> (I b a)]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1775"
@@ -620,7 +620,7 @@
                  expression is checked against (All [b] [[Int :-> b] Int :-> b]), and
                  the check passes. Polymorphic upcasts: app and id annotated with (All
                  ...) types. A sound upcast checks; an unsound one (tc-err) is
-                 rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 rejected."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1778"
@@ -629,25 +629,25 @@
                  expression is checked against (All [a] [[a :-> Int] a :-> Int]), and
                  the check passes. Polymorphic upcasts: app and id annotated with (All
                  ...) types. A sound upcast checks; an unsound one (tc-err) is
-                 rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 rejected."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1782"
     :expr '(ann app (All [a b] [[a :-> Int] a :-> b]))
     :explanation "The checker rejects this: the expression has type (All [a b] [[a :->
-                 b] a :-> b]), but (All [a b] [[a :-> Int] a :-> b]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 b] a :-> b]), but (All [a b] [[a :-> Int] a :-> b]) is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "id-cast-test L290"
     :expr '(ann id (All [a b c] [(I a c) :-> (I a b)]))
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but (All [a b c] [(I c a) :-> (I b a)]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 but (All [a b c] [(I c a) :-> (I b a)]) is expected."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "id-cast-test L296"
     :expr '(ann id (All [a b c] [(U a b) :-> (U a c)]))
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but (All [a b c] [(U a b) :-> (U a c)]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 but (All [a b c] [(U a b) :-> (U a c)]) is expected."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "id-cast-test L298"
@@ -659,13 +659,13 @@
    {:name "id-cast-test L447"
     :expr '(ann (let [id (fn [a] a)] id) [Int :-> Int])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "id-cast-test L468"
     :expr '(ann (fn [f] (f 1)) [[Int :-> Any] :-> Any])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.1 L1169"
@@ -678,7 +678,7 @@
    {:name "polymorphic-upcast L1780"
     :expr '(ann app (All [a] [[a :-> Int] Int :-> Int]))
     :explanation "The checker rejects this: the expression has type (All [a b] [[a :->
-                 b] a :-> b]), but (All [a] [[a :-> Int] Int :-> Int]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 b] a :-> b]), but (All [a] [[a :-> Int] Int :-> Int]) is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L206"
@@ -703,7 +703,7 @@
    {:name "id-cast-test L284"
     :expr '(ann id (All [a b c] [(I a b c) :-> (I a c)]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L896"
@@ -716,32 +716,32 @@
     :expr '(ann (reduce (fn [x y] x) 0 [1 2 3]) (Seq Int))
     :explanation "The checker rejects this: the arguments (Closure {} (fn [x y] x)) Int
                  (Seq Int) do not match what the function (All [a c] [[a c :-> a] a
-                 (Seq c) :-> a]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 (Seq c) :-> a]) takes."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "polymorphic-upcast L1770"
     :expr '(ann app (All [a1 b1] [[a1 :-> b1] b1 :-> a1]))
     :explanation "The checker rejects this: the expression has type (All [a b] [[a :->
-                 b] a :-> b]), but (All [a1 b1] [[a1 :-> b1] b1 :-> a1]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 b] a :-> b]), but (All [a1 b1] [[a1 :-> b1] b1 :-> a1]) is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "polymorphic-upcast L1772"
     :expr '(ann app (All [a1 b1] [[b1 :-> a1] b1 :-> b1]))
     :explanation "The checker rejects this: the expression has type (All [a b] [[a :->
-                 b] a :-> b]), but (All [a1 b1] [[b1 :-> a1] b1 :-> b1]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 b] a :-> b]), but (All [a1 b1] [[b1 :-> a1] b1 :-> b1]) is expected."
     :type-checks? false :diverges? false :fuel 10}
 
    {:name "check-test L177"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [Int :-> Int])
     :explanation "Application, composition, and unused arguments, checked against an
-                 expected type or synthesized. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 expected type or synthesized. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "check-test L199"
     :expr '(ann ((comp (fn [x] x) (fn [x] x)) 1) (Seq Int))
     :explanation "The checker rejects this: the arguments Int do not match what the
                  function (All [a b c :constraints #{[(Closure {} (fn [x] x)) :< [a :->
-                 b]] [(Closure {} (fn [x] x)) :< [b :-> c]]}] [a :-> c]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 b]] [(Closure {} (fn [x] x)) :< [b :-> c]]}] [a :-> c]) takes."
     :type-checks? false :diverges? false :fuel 50}
 
    {:name "kami89-3.1 L1175"
@@ -779,13 +779,13 @@
     :expr '(ann (comp (fn [x] x) (fn [x] x)) [Int :-> (Seq Int)])
     :explanation "The checker rejects this: the arguments (Closure {} (fn [x] x))
                  (Closure {} (fn [x] x)) do not match what the function (All [a b c]
-                 [[b :-> c] [a :-> b] :-> [a :-> c]]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 [[b :-> c] [a :-> b] :-> [a :-> c]]) takes."
     :type-checks? false :diverges? false :fuel 50}
 
    {:name "id-cast-test L278"
     :expr '(ann id (All [a b] [(Seq (I a b)) :-> (Seq (I b a))]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.5 L1444"
@@ -807,20 +807,20 @@
    {:name "id-cast-test L292"
     :expr '(ann id (All [a b c] [(Seq (I a c)) :-> (Seq (I a b))]))
     :explanation "The checker rejects this: the expression has type (All [a] [a :-> a]),
-                 but (All [a b c] [(Seq (I c a)) :-> (Seq (I a b))]) is expected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 but (All [a b c] [(Seq (I c a)) :-> (Seq (I a b))]) is expected."
     :type-checks? false :diverges? false :fuel 20}
 
    {:name "fancy-polymorphic-upcast L915"
     :expr '(ann comp (All [a] [[a :-> a] [a :-> a] :-> [a :-> a]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "polymorphic-upcast L1786"
     :expr '(ann (comp (fn [x] x) (fn [x] x)) (All [a b] [a :-> b]))
     :explanation "The checker rejects this: the arguments (Closure {} (fn [x] x))
                  (Closure {} (fn [x] x)) do not match what the function (All [a b c]
-                 [[b :-> c] [a :-> b] :-> [a :-> c]]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 [[b :-> c] [a :-> b] :-> [a :-> c]]) takes."
     :type-checks? false :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L924"
@@ -829,7 +829,7 @@
                  expression is checked against (All [a1] [a1 :-> a1]), and the check
                  passes. Polymorphic functions annotated with more general types: an
                  upcast (All ...) must still be a valid instantiation of the function's
-                 inferred type. Sound upcasts check, unsound ones are rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 inferred type. Sound upcasts check, unsound ones are rejected."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.1 L1192"
@@ -850,7 +850,7 @@
    {:name "fancy-polymorphic-upcast L920"
     :expr '(ann comp (All [a b] [[b :-> a] [a :-> b] :-> [a :-> a]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.5 L1450"
@@ -865,7 +865,7 @@
    {:name "fancy-polymorphic-upcast L910"
     :expr '(ann comp (All [c a b] [[b :-> c] [a :-> b] :-> [a :-> c]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.4 L1286"
@@ -879,38 +879,38 @@
    {:name "id-cast-test L451"
     :expr '(ann (let [id (fn [a] (fn [b] b))] id) [Int :-> [Int :-> Int]])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "id-cast-test L473"
     :expr '(ann (fn [f] (f (fn [a] a))) [[[Int :-> Int] :-> Any] :-> Any])
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "fancy-polymorphic-upcast L928"
     :expr '(ann (mapT inc) (All [r1] [[r1 Int :-> r1] :-> [r1 Int :-> r1]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L965"
     :expr '(ann (mapT inc) (All [r1] [[r1 Num :-> r1] :-> [r1 Int :-> r1]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L930"
     :expr '(ann (mapT inc) (All [r1 r2] [[r1 Int :-> r1] :-> [r2 Int :-> r2]]))
     :explanation "The checker rejects this: the arguments [Int :-> Int] do not match
                  what the function (All [a b] [[a :-> b] :-> (All [r] [[r b :-> r] :->
-                 [r a :-> r]])]) takes. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 [r a :-> r]])]) takes."
     :type-checks? false :diverges? false :fuel 50}
 
    {:name "fancy-polymorphic-upcast L933"
     :expr '(ann (mapT inc) (All [r1 r2] [[r1 Int :-> r1] :-> [r1 Int :-> r1]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 50}
 
    {:name "kami89-3.5 L1461"
@@ -931,7 +931,7 @@
    {:name "fancy-polymorphic-upcast L963"
     :expr '(ann (mapT (fn [x] x)) (All [r1] [[r1 Int :-> r1] :-> [r1 Int :-> r1]]))
     :explanation "Polymorphic functions annotated with more general types. A sound
-                 upcast checks; an unsound one is rejected. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 upcast checks; an unsound one is rejected. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "id-cast-test L804"
@@ -939,7 +939,7 @@
              (fn [x y] (fn [z] (z x y)))
              (All [a b c] [a b :-> [[a b :-> c] :-> c]]))
     :explanation "Identity-like functions with casts; a cast must match the function's
-                 polymorphic type. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. It type checks."
     :type-checks? true :diverges? false :fuel 20}
 
    {:name "kami89-3.4 L1293"
@@ -1232,7 +1232,7 @@
                  expression is checked against [[Any :-> [Any :-> Int]] :-> Int], and
                  the check passes. A term from Giannini and Rocca, 'Characterization of
                  typings in polymorphic type discipline', with no higher-order
-                 polymorphic type. The checker either finds its type or hits its limit. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 polymorphic type. The checker either finds its type or hits its limit."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.1 L1225"
@@ -1263,7 +1263,7 @@
                ((fn [x] (fn [y] ((y (x I)) (x K)))) D))
              [[[Int :-> Int] :-> [Any :-> Int]] :-> Int])
     :explanation "A term from Giannini & Rocca on polymorphic typing. The checker either
-                 finds its type or hits its limit. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 finds its type or hits its limit. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "giannini-rocca-term L1649"
@@ -1277,7 +1277,7 @@
                  expression is checked against (All [a] [a :-> a]), and the check
                  passes. A term from Giannini and Rocca, 'Characterization of typings
                  in polymorphic type discipline', with no higher-order polymorphic
-                 type. The checker either finds its type or hits its limit. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 type. The checker either finds its type or hits its limit."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.4 L1393"
@@ -1301,7 +1301,7 @@
                (fn [fst] (fn [snd] fst)))
              [Int :-> Int])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "kami89-3.5 L1506"
@@ -1325,7 +1325,7 @@
               :->
               [Int :-> Int]])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "id-cast-test L514"
@@ -1336,7 +1336,7 @@
                (let [x1 #(pair % %)] (x1 1)))
              [[Int Int :-> Any] :-> Any])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "giannini-rocca-term L1715"
@@ -1347,7 +1347,7 @@
               :->
               Int])
     :explanation "A term from Giannini & Rocca on polymorphic typing. The checker either
-                 finds its type or hits its limit. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 finds its type or hits its limit. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "giannini-rocca-term L1728"
@@ -1371,7 +1371,7 @@
               :->
               [Int :-> Int]])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel 100}
 
    {:name "id-cast-test L550"
@@ -1382,7 +1382,7 @@
                    (let [x3 #(x2 (x2 %))] (let [x4 #(x3 (x3 %))] (x4 1))))))
              Any)
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L490"
@@ -1394,7 +1394,7 @@
                (fn [x] (fn [x] (fn [i] i))))
              [Int :-> Int])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L433"
@@ -1405,7 +1405,7 @@
                (fn [x] (fn [y] (fn [x'] (fn [y'] (fn [i] i))))))
              [Int :-> [Int :-> [Int :-> Int]]])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L531"
@@ -1418,7 +1418,7 @@
               :->
               Any])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L319"
@@ -1461,7 +1461,7 @@
                  (fn [y'] (fn [x] (fn [y] (fn [x'] (fn [y'] (fn [i] i))))))))
              [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> Int]]]]])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L623"
@@ -1496,7 +1496,7 @@
               :->
               [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> [Int :-> Int]]]]]]])
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L650"
@@ -1516,7 +1516,7 @@
                                  (let [x10 #(x9 (x9 %))] (x5 1))))))))))))
              Any)
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L673"
@@ -1536,7 +1536,7 @@
                                  (let [x10 #(x9 (x9 %))] (x6 1))))))))))))
              Any)
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It type checks. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It type checks."
     :type-checks? true :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L696"
@@ -1556,7 +1556,7 @@
                                  (let [x10 #(x9 (x9 %))] (x8 1))))))))))))
              Any)
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It is rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It is rejected."
     :type-checks? false :diverges? false :fuel "100+"}
 
    {:name "id-cast-test L719"
@@ -1576,5 +1576,5 @@
                                  (let [x10 #(x9 (x9 %))] (x10 1))))))))))))
              Any)
     :explanation "Lambda-encoded pairs from Kanellakis & Mitchell (POPL 1989). The
-                 printed type grows with the nesting. It is rejected. The annotation has no ?, so the synthesized type must fit it (Odersky et al., POPL 2001, §6)."
+                 printed type grows with the nesting. It is rejected."
     :type-checks? false :diverges? false :fuel "100+"}])
