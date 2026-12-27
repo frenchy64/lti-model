@@ -3,6 +3,14 @@
 
 (def type-error-kw ::type-error)
 
+(defn check-interrupt!
+  "Throws InterruptedException if the current thread has been interrupted,
+   so long-running type checks can be cancelled (e.g. from the REPL with
+   `Thread/interrupt`). Does not clear the interrupt flag."
+  []
+  (when (.isInterrupted (Thread/currentThread))
+    (throw (InterruptedException. "Type checking interrupted"))))
+
 (defmacro handle-type-error [f & body]
   `(try (do ~@body)
         (catch clojure.lang.ExceptionInfo e# 
