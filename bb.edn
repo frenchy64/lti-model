@@ -1,6 +1,8 @@
 {:paths ["src"]
  :deps {io.github.babashka/http-server
-        {:git/sha "cec01d1fbbdc5e71d8b548907db330fc7956629e"}}
+        {:git/sha "cec01d1fbbdc5e71d8b548907db330fc7956629e"}
+        ;; The nREPL client, for lti-model.lsp.nrepl (the language server's editor entry point).
+        nrepl/nrepl {:mvn/version "1.8.0"}}
  :tasks
  {;; The interactive REPL for the external language (see script/lti-repl).
   ;; Named lti-repl, not repl: `bb repl` is babashka's own nREPL client.
@@ -8,6 +10,10 @@
   lti-repl {:requires ([lti-model.repl])
             :task (when (= :reload (lti-model.repl/-main))
                     (System/exit 75))}
+
+  ;; The language server, over stdio, run inside the project's running nREPL (see script/lti-lsp).
+  lti-lsp {:requires ([lti-model.lsp.nrepl])
+           :task (lti-model.lsp.nrepl/-main)}
 
   ;; Serves the Scittle web app in web/ (see script/web).
   web {:requires ([babashka.http-server :as http])
