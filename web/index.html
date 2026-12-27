@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>lti-model REPL</title>
+    <style>
+      body { font-family: ui-monospace, Menlo, Consolas, monospace; margin: 0;
+             display: flex; flex-direction: column; height: 100vh; }
+      #log { flex: 1; overflow-y: auto; padding: 1em; }
+      .entry .src { color: #1a5fb4; margin: 0.4em 0 0; }
+      .entry .out { margin: 0 0 0.6em; white-space: pre-wrap; }
+      #form { border-top: 1px solid #ccc; padding: 0.5em 1em; }
+      #input { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; }
+      pre { margin: 0; font: inherit; }
+    </style>
+    <script src="js/scittle.js"></script>
+    <script src="js/scittle.pprint.js"></script>
+  </head>
+  <body>
+    <div id="log"></div>
+    <div id="form">
+      <textarea id="input" rows="2" spellcheck="false"
+                placeholder="(inc 1)   Enter runs a finished form; Shift-Enter adds a line"></textarea>
+    </div>
+
+    <!-- The language and the REPL, in dependency order: the same .cljc files the
+         terminal REPL (script/lti-repl) loads. -->
+    <script type="application/x-scittle" src="src/lti_model/topo.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/util.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/internal.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/external_eval.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/core.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/term.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/forms.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/help.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/shortcuts.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/run.cljc"></script>
+    <script type="application/x-scittle" src="src/lti_model/repl/commands.cljc"></script>
+
+    <!-- The browser front end. -->
+    <script type="application/x-scittle" src="app/repl.cljs"></script>
+  </body>
+</html>

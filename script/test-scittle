@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Runs the portable unit tests (test/**/*_test.cljc) under Scittle, in Node.
+# Usage: script/test-scittle
+# Needs Node. Downloads the Scittle release into web/js/ on first run.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+[ -f web/js/scittle.js ] || script/web-fetch-scittle
+exec node test/scittle/run.js

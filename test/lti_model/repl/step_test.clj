@@ -24,7 +24,7 @@
                                 {:text "c" :marked? false}]))))
 
 (deftest step-through-test
-  (let [walk (:walk (run/run-interruptibly (LinkedBlockingQueue.) '(app inc "x")))]
+  (let [walk (:walk (run/run-form '(app inc "x")))]
     (testing "the walk has more than one step"
       (is (some? walk)))
     (testing "the step line says how many steps there are"

@@ -1,5 +1,5 @@
 (ns lti-model.core-test
-  (:require [clojure.test :refer :all]
+  (:require [#?(:clj clojure.test :scittle lti-model.testing) :refer :all]
             [clojure.pprint :refer [pprint]]
             [clojure.walk :as walk]
             [lti-model.core :refer :all :as lti]
@@ -16,8 +16,8 @@
   `(unparse-type (u/ret-t (check-form (prs ~P) {} '~e (merge default-opts ~opts))) default-opts))
 
 (defmacro tc-err-with [opts P e]
-  `(u/handle-type-error (fn [^Exception e#]
-                          (println (.getMessage e#))
+  `(u/handle-type-error (fn [e#]
+                          (println (ex-message e#))
                           true)
      (do (tc-with ~opts ~P ~e)
          false)))
@@ -26,8 +26,8 @@
   `(u/ret-e (check-form (prs ~P) {} '~e default-opts)))
 
 (defmacro tc-err [P e]
-  `(u/handle-type-error (fn [^Exception e#]
-                          (println (.getMessage e#))
+  `(u/handle-type-error (fn [e#]
+                          (println (ex-message e#))
                           true)
      (do (tc ~P ~e)
          false)))
@@ -363,7 +363,7 @@
                              ;return 1
                              1))))))))))))
   ; exponential growth in size of printed type
-  (is
+  #?(:clj (is
     (= (read-string (slurp "huge_type.edn"))
        (tc ?
            ((let [pair (fn [x] ; original f and x ordering
@@ -383,7 +383,7 @@
                         (fn [x']
                           (fn [y']
                             ;return id
-                            (fn [i] i)))))))))))))
+                            (fn [i] i))))))))))))))
   ; add expected type to the expression above, and the huge type goes away.
   ; Challenge: how to suggest user what to write and where to get rid of exponential printed type size
   ; Also: what is the type of the operator here? Needs more investigation

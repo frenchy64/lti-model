@@ -9,26 +9,41 @@
 ; (a vector of [form type]) are for failed applications.
 
 (defn type-error? [e]
-  (boolean (and (instance? clojure.lang.ExceptionInfo e)
+  (boolean (and #?(:clj (instance? clojure.lang.ExceptionInfo e) :scittle (some? (ex-data e)))
                 (type-error-kw (ex-data e)))))
 
+(defn make-exception
+  "A new exception with message msg (a Java Exception on the JVM, a js/Error in Scittle)."
+  [msg]
+  #?(:clj (Exception. ^String msg)
+     :scittle (js/Error. msg)))
+
+(defn- throw-interrupted! []
+  (throw #?(:clj (InterruptedException. "Type checking interrupted")
+            :scittle (js/Error. "Type checking interrupted"))))
+
 (defn check-interrupt!
-  "Throws InterruptedException if the current thread has been interrupted,
-   so long-running type checks can be cancelled (e.g. from the REPL with
-   `Thread/interrupt`). Does not clear the interrupt flag."
-  []
-  (when (.isInterrupted (Thread/currentThread))
-    (throw (InterruptedException. "Type checking interrupted"))))
+  "Throws if the work should stop: when the interrupt flag in opts (the
+   :lti-model/interrupt volatile!) is true, or on the JVM when the current thread has
+   been interrupted (e.g. from the REPL with `Thread/interrupt`). Does not clear the
+   flag or the thread's interrupt status. Scittle runs in one thread, so there only
+   the flag applies."
+  ([] (check-interrupt! nil))
+  ([opts]
+   #?(:clj (when (.isInterrupted (Thread/currentThread))
+             (throw-interrupted!)))
+   (when-let [flag (:lti-model/interrupt opts)]
+     (when @flag (throw-interrupted!)))))
 
 (defmacro handle-type-error [f & body]
   `(try (do ~@body)
-        (catch clojure.lang.ExceptionInfo e# 
+        (catch #?(:clj clojure.lang.ExceptionInfo :scittle :default) e# 
           (if (type-error-kw (ex-data e#))
             (~f e#)
             (throw e#)))))
 
 (defmacro throws-type-error? [e]
-  `(handle-type-error (fn [^Exception e#]
+  `(handle-type-error (fn [e#]
                         ;(println (.getMessage e#))
                         true)
      (do ~e
@@ -603,14 +618,14 @@
   {:post [(Type? %)]}
   (or (get env e)
       (constant-type e)
-      (throw (Exception. (str "Bad symbol: " e)))))
+      (throw (make-exception (str "Bad symbol: " e)))))
 
 (defn type-for-value [e]
   {:post [(Type? %)]}
   (cond
     (integer? e) -Int
     (string? e) -Str
-    :else (throw (Exception. (str "Bad value: " e)))))
+    :else (throw (make-exception (str "Bad value: " e)))))
 
 (defn expected-error-with [msg t P e unparse-type]
   (throw (ex-info
@@ -653,7 +668,7 @@
     (Union? s)        (every? #(subtype? % t) (:types s))
     (Intersection? s) (boolean (some #(subtype? % t) (:types s)))
     (Union? t)        (boolean (some #(subtype? s %) (:types t)))
-    :else (throw (Exception. "impossible"))))
+    :else (throw (make-exception "impossible"))))
 
 (defn subtype-Fn?-with [s t subtype?]
   {:pre [(Fn? s)

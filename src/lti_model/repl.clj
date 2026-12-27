@@ -6,7 +6,7 @@
 
    Keys:
      Enter           submit (or add a line, if the form is not finished yet)
-     Ctrl-C          clear the line; while a form is being checked or run, interrupt it
+     Ctrl-C          clear the line
      Ctrl-D          quit (on an empty line)
      Up / Down       history
      Alt-<letter>    insert a template form, the cursor lands on the `|` slot (see :shortcuts)
@@ -28,31 +28,9 @@
             [lti-model.repl.input :as input]
             [lti-model.repl.keys :as keys]
             [lti-model.repl.run :as run]
-            [lti-model.repl.shortcuts :as sc]
             [lti-model.repl.step :as step]
+            [lti-model.repl.commands :refer [run-command!]]
             [lti-model.repl.term :as term]))
-
-(defn- elab-status [] (str "Elaboration display " (if @run/show-elab? "on" "off") "."))
-
-(defn run-command!
-  "Runs a command line such as \":types\". Returns :continue."
-  [q cmd]
-  (let [[name arg] (str/split (str/trim cmd) #"\s+" 2)]
-    (case name
-      (":help" ":h") (help/print-help!)
-      ":shortcuts" (term/print-line! (sc/shortcuts-text))
-      ":types" (term/print-line! (help/types-text))
-      ":step" (if-let [walk @run/last-walk]
-                (step/step-through! q walk)
-                (term/print-line! "No data flow to step through: the last form did not fail with a type error that has one."))
-      ":elab" (do (case arg
-                    nil (swap! run/show-elab? not)
-                    "on" (reset! run/show-elab? true)
-                    "off" (reset! run/show-elab? false)
-                    (term/print-line! "Usage: :elab [on|off]"))
-                  (term/print-line! (elab-status)))
-      (term/print-line! (str "Unknown command " cmd ". Try :help.")))
-    :continue))
 
 (defn -main
   "Runs the REPL on the terminal until the user quits. Returns :reload if the user
@@ -76,9 +54,17 @@
             :else
             (let [new? (not= text (peek history))]
               (when new? (history/save-history! text))
-              (if (str/starts-with? text ":")
-                (run-command! q text)
-                (run/eval-text! q text))
+              (cond
+                (= ":step" (str/trim text))
+                (if-let [walk @run/last-walk]
+                  (step/step-through! q walk)
+                  (term/print-line! "No data flow to step through: the last form did not fail with a type error that has one."))
+
+                (str/starts-with? text ":")
+                (run-command! text)
+
+                :else
+                (run/eval-text! text))
               (recur (if new? (conj history text) history))))))
       (finally
         (term/restore! saved)))))

@@ -23,3 +23,21 @@ jobs:
         with:
           lein: latest
       - run: lein test
+
+  scittle-and-bb:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Prepare node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install babashka
+        uses: DeLaGuardo/setup-clojure@13.8.0
+        with:
+          bb: latest
+      - name: Test under Scittle
+        run: script/test-scittle
+      - name: Test under babashka
+        run: script/test-bb
