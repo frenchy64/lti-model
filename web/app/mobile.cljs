@@ -18,6 +18,10 @@
   "The most recent runs: {:src text :out printed-output}."
   (atom []))
 
+(def fuel
+  "The fuel for each check and run: every interrupt check uses one unit. Starts at 100."
+  (atom 100))
+
 (def message
   "A message for the status line, such as a read error, or nil."
   (atom nil))
@@ -188,6 +192,9 @@
                       "</button>")))
              "</div></div>")))))
 
+(defn- out-of-fuel-text [verb]
+  (str "Out of fuel: " verb " used up all " @fuel " fuel. Press +100 or ×2 to give it more."))
+
 (defn- status
   "The line under the tree: the holes still to fill, or the type of the whole form."
   [s]
@@ -196,10 +203,11 @@
     (cond
       @message @message
       (pos? hs) (str hs (if (= 1 hs) " hole" " holes") " to fill. Tap a ? and pick from below.")
-      :else (let [r (run/check-type tree)]
-              (if (:error r)
-                (str "Type error: " (:error r))
-                (str ": " (:type r)))))))
+      :else (let [r (run/check-type tree @fuel)]
+              (cond
+                (:out-of-fuel r) (out-of-fuel-text "checking")
+                (:error r) (str "Type error: " (:error r))
+                :else (str ": " (:type r)))))))
 
 (defn- log-html []
   (str/join
@@ -317,6 +325,7 @@
     (set-html! "status" (esc (status s)))
     (set-html! "palette" (palette-html s))
     (set-html! "text" (esc (t/to-text tree)))
+    (set-html! "fuel-value" (str @fuel))
     (set-html! "log" (log-html))
     (set! (.-hidden (by-id "tutorial")) (nil? @tutorial))
     (set-html! "tutorial-text" (esc (when @tutorial (tutorial-html))))
@@ -338,7 +347,10 @@
   (let [tree (:tree @state)]
     (reset! message nil)
     (if (t/complete? tree)
-      (let [out (with-out-str (run/eval-text! (pr-str tree)))]
+      (let [r (run/run-with-fuel tree @fuel)
+            out (if (:out-of-fuel r)
+                  (out-of-fuel-text "running")
+                  (with-out-str (run/show-result! r)))]
         (swap! log-entries (fn [es] (vec (take-last 20 (conj es {:src (t/to-text tree) :out out})))))
         (when (and @tutorial (tutorial-done?))
           (swap! tutorial assoc :ran true)))
@@ -373,9 +385,19 @@
     "stop" (reset! tutorial nil)
     nil))
 
+(defn- fuel-act! [arg]
+  (swap! fuel (fn [f]
+                (case arg
+                  "+100" (+ f 100)
+                  "-100" (max 1 (- f 100))
+                  "x2" (* f 2)
+                  "d2" (max 1 (quot f 2))
+                  f))))
+
 (defn- act! [act]
   (let [[kind arg] (str/split act #":" 2)]
     (case kind
+      "fuel" (fuel-act! arg)
       "tut" (tutorial-act! arg)
       "select" (swap! state t/select (attr->path arg))
       "fill" (fill! (js/parseInt arg 10))
@@ -405,6 +427,13 @@
     (add-watch log-entries ::render (fn [_ _ _ _] (render!)))
     (add-watch show-text? ::render (fn [_ _ _ _] (render!)))
     (add-watch message ::render (fn [_ _ _ _] (render!)))
+    ;; Changing the fuel rechecks the form, and reruns it if it has been run before.
+    (add-watch fuel ::fuel (fn [_ _ old new]
+                             (when (and (not= old new)
+                                        (seq @log-entries)
+                                        (t/complete? (:tree @state)))
+                               (run!))
+                             (render!)))
     (.addEventListener js/document.body "click" handle-click)
     (.addEventListener (by-id "custom") "keydown"
                        (fn [e]

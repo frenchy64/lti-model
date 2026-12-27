@@ -20,6 +20,10 @@
              border-radius: 10px; background: transparent; color: inherit; }
       .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+      #fuel-row { display: flex; align-items: center; gap: 0.35em; padding: 0.3em 0.6em;
+                  border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      #fuel-row span { margin-right: 0.3em; }
+      #fuel-row .btn { min-height: 38px; padding: 0 0.6em; }
       #tree { flex: 1; min-height: 6em; overflow: auto; padding: 0.6em;
               font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.15em; line-height: 2.4; }
       .n { display: inline-block; padding: 0.2em 0.35em; margin: 1px; border-radius: 8px; cursor: pointer; }
@@ -98,6 +102,14 @@
       <button class="btn" data-act="text">Text</button>
       <button class="btn primary" data-act="run">Run</button>
     </header>
+
+    <div id="fuel-row">
+      <span>Fuel <b id="fuel-value">100</b></span>
+      <button class="btn" data-act="fuel:-100">−100</button>
+      <button class="btn" data-act="fuel:+100">+100</button>
+      <button class="btn" data-act="fuel:x2">×2</button>
+      <button class="btn" data-act="fuel:d2">÷2</button>
+    </div>
 
     <main id="tree" aria-label="The form. Tap a piece to select it."></main>
 
