@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Language server for the lti language, over stdio (LSP framing), under babashka.
+# Usage: script/lti-lsp   (point the editor's LSP client at this command)
+# The implementation is lti-model.lsp.stdio (transport) and lti-model.lsp.server (protocol);
+# the bb.edn task lti-lsp starts it. On the JVM instead, run:
+#   lein run -m lti-model.lsp.stdio
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+exec bb lti-lsp "$@"

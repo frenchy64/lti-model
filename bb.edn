@@ -9,6 +9,10 @@
             :task (when (= :reload (lti-model.repl/-main))
                     (System/exit 75))}
 
+  ;; The language server, over stdio (see script/lti-lsp).
+  lti-lsp {:requires ([lti-model.lsp.stdio])
+           :task (lti-model.lsp.stdio/-main)}
+
   ;; Serves the Scittle web app in web/ (see script/web).
   web {:requires ([babashka.http-server :as http])
        :task (let [port (or (some-> (first *command-line-args*) parse-long) 1341)]
