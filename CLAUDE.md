@@ -1,6 +1,6 @@
 # Working with the running Clojure system
 
-A Clojure nREPL is usually already running for this project, on the port in `.nrepl-port` at the repo root. Use it. Do not start a new `lein`/`java` process to evaluate code or run tests: starting one is slow. The language server (`script/lti-lsp`) also runs inside this nREPL, so the nREPL must be up for it to work.
+A Clojure nREPL is usually already running for this project, on the port in `.nrepl-port` at the repo root. Use it. Do not start a new `clojure`/`java` process to evaluate code or run tests: starting one is slow. The language server (`script/lti-lsp`) also runs inside this nREPL, so the nREPL must be up for it to work.
 
 Evaluate code in the running system with:
 
@@ -12,9 +12,9 @@ For longer code, put it in a file in `./scratchpad` and pass `-e "$(cat scratchp
 
 ## Experimenting with files
 
-`./scratchpad` is on the classpath of the running REPL (`:source-paths` in `project.clj`). Put experiment namespaces there and `require` them from the REPL, instead of evaluating everything with `-e`. For example, `scratchpad/my/experiment.clj` is `my.experiment`. The directory is gitignored.
+`./scratchpad` is on the classpath of the running REPL (the `:scratchpad` alias in `deps.edn`, which `script/repl` uses). Put experiment namespaces there and `require` them from the REPL, instead of evaluating everything with `-e`. For example, `scratchpad/my/experiment.clj` is `my.experiment`. The directory is gitignored.
 
-Restart the REPL after changing `project.clj`, since the classpath is fixed when it starts.
+Restart the REPL after changing `deps.edn`, since the classpath is fixed when it starts.
 
 - Keep namespaces well contained so they do not clash with the project's own namespaces or with each other. Use a distinctive prefix, such as `scratch.<topic>`.
 - Avoid global side effects that change the behaviour of the project's tests, which run in the same JVM as the REPL.

@@ -17,13 +17,13 @@ jobs:
         with:
           path: |
             ~/.m2/repository
-          key: cljdeps-${{ hashFiles('project.clj') }}
+          key: cljdeps-${{ hashFiles('deps.edn') }}
           restore-keys: cljdeps-
       - name: Install clojure tools
         uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          lein: latest
-      - run: lein test
+          cli: latest
+      - run: script/test
 
   scittle-and-bb:
     runs-on: ubuntu-latest

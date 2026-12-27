@@ -1,0 +1,23 @@
+{:paths ["src"]
+ :deps {org.clojure/clojure {:mvn/version "1.11.1"}
+        dorothy/dorothy {:mvn/version "0.0.7"}
+        hiccup/hiccup {:mvn/version "1.0.5"}
+        cheshire/cheshire {:mvn/version "5.13.0"}}
+ :aliases
+ {;; The scratchpad holds experiment namespaces (see CLAUDE.md); it is gitignored.
+  :scratchpad {:extra-paths ["scratchpad"]}
+
+  ;; The test sources, for script/test.
+  :test {:extra-paths ["test"]
+         :jvm-opts ["-Xss1g"]}
+
+  ;; The nREPL client and server, used by script/repl. The language server
+  ;; (lti-model.lsp.nrepl) runs inside this nREPL.
+  :nREPL {:extra-deps {nrepl/nrepl {:mvn/version "1.8.0"}
+                       cider/cider-nrepl {:mvn/version "0.65.1"}}
+          :jvm-opts ["-Xss1g"]}
+
+  ;; Starts the nREPL server, writing .nrepl-port (see script/repl).
+  :nREPL-runner {:main-opts ["-m" "nrepl.cmdline"
+                             "--middleware" "[cider.nrepl/wrap-complete,cider.nrepl/wrap-info]"
+                             "--interactive"]}}}

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs the JVM test suite (test/**/*_test.clj and *_test.cljc) with the Clojure CLI.
+# Usage: script/test [test-ns ...]
+#   Defaults to every test namespace under test/. Give namespaces to run only those,
+#   e.g. lti-model.repl.editor-test.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [ "$#" -eq 0 ]; then
+  # every test namespace under test/, e.g. test/lti_model/repl/editor_test.clj -> lti-model.repl.editor-test
+  set -- $(cd test && find . -name '*_test.clj' -o -name '*_test.cljc' | sed -e 's|^\./||' -e 's|\.cljc$||' -e 's|\.clj$||' -e 's|/|.|g' -e 's|_|-|g' | sort -u)
+fi
+
+# Build a quoted vector of the namespace symbols, e.g. '[a.b-test c.d-test]
+syms=$(printf '%s ' "$@")
+
+exec clojure -M:test:scratchpad -e "
+(require 'clojure.test)
+(def nses '[${syms% }])
+(apply require nses)
+(let [{:keys [fail error]} (apply clojure.test/run-tests nses)]
+  (System/exit (if (zero? (+ fail error)) 0 1)))
+"
