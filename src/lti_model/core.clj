@@ -1194,6 +1194,7 @@
               (and (map? %)
                    (u/Type? (:rng-t %))
                    (u/Type? (:interface %))))]}
+  (u/check-interrupt!)
   ;(prn "solve-app" (:op cop))
   ;(prn "cop" (unparse-type cop))
   ;(prn "P" (unparse-type P))
